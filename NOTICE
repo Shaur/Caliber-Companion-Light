@@ -1,0 +1,13 @@
+Caliber Companion Light
+Copyright 2026 Caliber Companion Light contributors
+
+The PDF acquisition and reader architecture is informed by Inkita:
+https://github.com/dom53/inkita
+
+Inkita is licensed under Apache License 2.0. Reused or adapted Inkita code
+retains its original attribution. No Calibre Web Companion Flutter/Dart source
+code is copied into this project; its catalog is used only as a product/UI
+reference.
+
+Calibre-Web NextGen is a separate server-side project and is not distributed
+as part of this application.

@@ -1,0 +1,119 @@
+package org.home.ccl.data.api
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+class CwngApiContractTest {
+    private lateinit var server: MockWebServer
+    private lateinit var api: CwngApi
+
+    @Before
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+        val json = Json { ignoreUnknownKeys = true }
+        api = Retrofit.Builder()
+            .baseUrl(server.url("/"))
+            .client(OkHttpClient())
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+            .create(CwngApi::class.java)
+    }
+
+    @After
+    fun tearDown() = server.close()
+
+    @Test
+    fun `login sends csrf header and expected json`() = runBlocking {
+        server.enqueue(MockResponse(body = """{"csrf_token":"token-123"}"""))
+        server.enqueue(
+            MockResponse(
+                body = """{
+                    "id":1,"name":"test-user","instance_name":"Calibre-Web NextGen",
+                    "role":{"download":true},"features":{"koreader_sync":false},
+                    "unknown_future_field":"ignored"
+                }""",
+            ),
+        )
+
+        val csrf = api.getCsrf()
+        val response = api.login(csrf.csrfToken, LoginRequestDto("test-user", "secret", true))
+
+        assertTrue(response.isSuccessful)
+        assertEquals(false, response.body()?.features?.koReaderSync)
+        server.takeRequest()
+        val login = server.takeRequest()
+        assertEquals("/api/v1/auth/login", login.target)
+        assertEquals("token-123", login.headers["X-CSRFToken"])
+        val body = login.body?.utf8().orEmpty()
+        assertTrue(body.contains("\"username\":\"test-user\""))
+        assertTrue(body.contains("\"password\":\"secret\""))
+        assertTrue(body.contains("\"remember\":true"))
+    }
+
+    @Test
+    fun `catalog matches deployed cwng envelope`() = runBlocking {
+        server.enqueue(
+            MockResponse(
+                body = """{
+                    "items":[{
+                        "id":2,"title":"Фундаментальный подход к программной архитектуре",
+                        "authors":["Unknown"],"series":null,"series_id":null,
+                        "series_index":1.0,"cover_url":"/cover/2/sm?c=123",
+                        "formats":["EPUB"],"read_status":"unread","in_progress":false
+                    }],
+                    "page":1,"per_page":5,"total":1,"sort":"new",
+                    "custom_column_definitions":[]
+                }""",
+            ),
+        )
+
+        val result = api.getBooks(1, 5, "new")
+
+        assertEquals(1, result.total)
+        assertEquals(2, result.items.single().id)
+        assertEquals("EPUB", result.items.single().formats.single())
+        assertEquals("/cover/2/sm?c=123", result.items.single().coverUrl)
+        assertEquals("/api/v1/books?page=1&per_page=5&sort=new", server.takeRequest().target)
+    }
+
+    @Test
+    fun `details parse formats and nullable description`() = runBlocking {
+        server.enqueue(
+            MockResponse(
+                body = """{
+                    "id":2,"uuid":"00000000-0000-0000-0000-000000000002",
+                    "title":"Архитектура","authors":[{"id":1,"name":"Unknown"}],
+                    "series":null,"rating":null,"cover_url":"/cover/2/md?c=123",
+                    "pubdate":null,"description_html":null,"tags":[],
+                    "languages":[{"id":"eng","name":"English"}],"publishers":[],
+                    "formats":[{
+                        "format":"PDF","size_bytes":5242880,
+                        "download_url":"/download/2/pdf/book"
+                    }],
+                    "read_status":"in_progress","in_progress":true,
+                    "convert_options":{"sources":["epub"],"targets":["pdf"]}
+                }""",
+            ),
+        )
+
+        val result = api.getBook(2)
+
+        assertEquals("Архитектура", result.title)
+        assertEquals("PDF", result.formats.single().format)
+        assertEquals(5_242_880L, result.formats.single().sizeBytes)
+        assertEquals("/download/2/pdf/book", result.formats.single().downloadUrl)
+        assertEquals("/api/v1/books/2", server.takeRequest().target)
+    }
+}

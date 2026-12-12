@@ -1,0 +1,366 @@
+package org.home.ccl.feature.details
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLocale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import java.io.File
+import java.util.Locale
+import org.home.ccl.domain.model.BookDetails
+import org.home.ccl.feature.catalog.BookCover
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookDetailsScreen(
+    state: BookDetailsUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onDownloadPdf: () -> Unit,
+    onClearMessages: () -> Unit,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    LaunchedEffect(state.error, state.downloadMessage) {
+        val message = state.error ?: state.downloadMessage
+        if (message != null) {
+            snackbarHostState.showSnackbar(message)
+            onClearMessages()
+        }
+    }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        state.book?.title ?: "Книга",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val book = state.book
+        when {
+            state.isLoading && book == null -> {
+                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            }
+
+            book == null -> {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(state.error ?: "Не удалось загрузить книгу")
+                    Spacer(Modifier.height(16.dp))
+                    OutlinedButton(onClick = onRetry) {
+                        Icon(Icons.Filled.Refresh, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Повторить")
+                    }
+                }
+            }
+
+            else -> {
+                BookDetailsContent(
+                    book = book,
+                    state = state,
+                    onDownloadPdf = onDownloadPdf,
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookDetailsContent(
+    book: BookDetails,
+    state: BookDetailsUiState,
+    onDownloadPdf: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier) {
+        val wideHeader = maxWidth >= 640.dp
+        val locale = LocalLocale.current.platformLocale
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().testTag("bookDetails"),
+            contentPadding = PaddingValues(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item {
+                if (wideHeader) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                        BookCover(
+                            coverUrl = book.coverUrl,
+                            title = book.title,
+                            modifier = Modifier.width(220.dp).aspectRatio(2f / 3f),
+                        )
+                        BookHeading(book, modifier = Modifier.weight(1f))
+                    }
+                } else {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        BookCover(
+                            coverUrl = book.coverUrl,
+                            title = book.title,
+                            modifier = Modifier.width(190.dp).aspectRatio(2f / 3f),
+                        )
+                        Spacer(Modifier.height(20.dp))
+                        BookHeading(book, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            }
+            item {
+                DownloadSection(
+                    book = book,
+                    downloadedPdf = state.downloadedPdf,
+                    isDownloading = state.isDownloading,
+                    onDownloadPdf = onDownloadPdf,
+                )
+            }
+            if (book.rating != null && book.rating > 0) {
+                item {
+                    DetailCard(title = "Рейтинг") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            repeat(book.rating / 2) {
+                                Icon(
+                                    Icons.Filled.Star,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text("%.1f".format(locale, book.rating / 2.0))
+                        }
+                    }
+                }
+            }
+            if (book.publishers.isNotEmpty() || book.languages.isNotEmpty() || book.publicationDate != null) {
+                item {
+                    DetailCard(title = "Публикация") {
+                        book.publicationDate?.take(10)?.let { InfoRow("Дата", it) }
+                        if (book.publishers.isNotEmpty()) {
+                            InfoRow("Издатель", book.publishers.joinToString(", ") { it.name })
+                        }
+                        if (book.languages.isNotEmpty()) {
+                            InfoRow("Язык", book.languages.joinToString(", ") { it.name })
+                        }
+                    }
+                }
+            }
+            if (book.tags.isNotEmpty()) {
+                item {
+                    DetailCard(title = "Теги") {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(book.tags, key = { it.id }) { tag ->
+                                AssistChip(onClick = {}, enabled = false, label = { Text(tag.name) })
+                            }
+                        }
+                    }
+                }
+            }
+            book.description?.let { description ->
+                item {
+                    DetailCard(title = "Описание") {
+                        Text(description, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+            item {
+                DetailCard(title = "Файлы") {
+                    book.formats.forEach { format ->
+                        InfoRow(
+                            label = format.format,
+                            value = format.sizeBytes?.let(::formatFileSize) ?: "размер неизвестен",
+                        )
+                    }
+                    book.uuid?.let { InfoRow("UUID", it) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BookHeading(book: BookDetails, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            text = book.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.testTag("detailsTitle"),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = book.authors.joinToString(", ") { it.name },
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        book.series?.let { series ->
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = buildString {
+                    append(series.name)
+                    book.seriesIndex?.let { append(" · книга ${formatIndex(it)}") }
+                },
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (book.inProgress || book.readStatus == "finished") {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = if (book.inProgress) "Сейчас читаю" else "Прочитано",
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DownloadSection(
+    book: BookDetails,
+    downloadedPdf: File?,
+    isDownloading: Boolean,
+    onDownloadPdf: () -> Unit,
+) {
+    Card {
+        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+            Text("Чтение", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            val pdf = book.pdfFormat
+            when {
+                pdf != null -> {
+                    Button(
+                        onClick = onDownloadPdf,
+                        enabled = !isDownloading,
+                        modifier = Modifier.fillMaxWidth().testTag("downloadPdfButton"),
+                    ) {
+                        if (isDownloading) {
+                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Download, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (downloadedPdf == null) "Скачать PDF" else "Скачать PDF заново")
+                        }
+                    }
+                    if (isDownloading) {
+                        Spacer(Modifier.height(12.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    downloadedPdf?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "На устройстве: ${formatFileSize(it.length())}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                book.formats.any { it.format.equals("EPUB", ignoreCase = true) } -> {
+                    Text(
+                        "EPUB доступен на сервере. EPUB-reader будет добавлен после PDF.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+
+                else -> {
+                    Text("Для этой книги нет поддерживаемого формата")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailCard(
+    title: String,
+    content: @Composable () -> Unit,
+) {
+    Card {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            label,
+            modifier = Modifier.width(100.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(value, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun formatIndex(value: Double): String =
+    if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
+
+private fun formatFileSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L -> "%.1f ГБ".format(Locale.getDefault(), bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L -> "%.1f МБ".format(Locale.getDefault(), bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> "%.1f КБ".format(Locale.getDefault(), bytes / 1024.0)
+    else -> "$bytes Б"
+}
