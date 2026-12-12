@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -61,6 +62,7 @@ fun BookDetailsScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onDownloadPdf: () -> Unit,
+    onDeletePdf: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
     onClearMessages: () -> Unit,
 ) {
@@ -120,6 +122,7 @@ fun BookDetailsScreen(
                     book = book,
                     state = state,
                     onDownloadPdf = onDownloadPdf,
+                    onDeletePdf = onDeletePdf,
                     onOpenPdf = onOpenPdf,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
@@ -133,6 +136,7 @@ private fun BookDetailsContent(
     book: BookDetails,
     state: BookDetailsUiState,
     onDownloadPdf: () -> Unit,
+    onDeletePdf: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -171,7 +175,9 @@ private fun BookDetailsContent(
                     book = book,
                     downloadedPdf = state.downloadedPdf,
                     isDownloading = state.isDownloading,
+                    isDeleting = state.isDeleting,
                     onDownloadPdf = onDownloadPdf,
+                    onDeletePdf = onDeletePdf,
                     onOpenPdf = { file -> onOpenPdf(book, file) },
                 )
             }
@@ -280,7 +286,9 @@ private fun DownloadSection(
     book: BookDetails,
     downloadedPdf: File?,
     isDownloading: Boolean,
+    isDeleting: Boolean,
     onDownloadPdf: () -> Unit,
+    onDeletePdf: () -> Unit,
     onOpenPdf: (File) -> Unit,
 ) {
     Card {
@@ -301,17 +309,33 @@ private fun DownloadSection(
                         }
                         Spacer(Modifier.height(8.dp))
                     }
-                    FilledTonalButton(
-                        onClick = onDownloadPdf,
-                        enabled = !isDownloading,
-                        modifier = Modifier.fillMaxWidth().testTag("downloadPdfButton"),
-                    ) {
-                        if (isDownloading) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(Icons.Filled.Download, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(if (downloadedPdf == null) "Скачать PDF" else "Скачать PDF заново")
+                    if (downloadedPdf == null) {
+                        FilledTonalButton(
+                            onClick = onDownloadPdf,
+                            enabled = !isDownloading && !isDeleting,
+                            modifier = Modifier.fillMaxWidth().testTag("downloadPdfButton"),
+                        ) {
+                            if (isDownloading) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Filled.Download, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Скачать PDF")
+                            }
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = onDeletePdf,
+                            enabled = !isDownloading && !isDeleting,
+                            modifier = Modifier.fillMaxWidth().testTag("deletePdfButton"),
+                        ) {
+                            if (isDeleting) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Filled.Delete, contentDescription = null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Удалить файл")
+                            }
                         }
                     }
                     if (isDownloading) {

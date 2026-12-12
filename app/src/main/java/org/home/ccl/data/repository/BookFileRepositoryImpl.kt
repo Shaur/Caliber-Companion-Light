@@ -31,6 +31,13 @@ class BookFileRepositoryImpl(
     override suspend fun downloadedPdf(bookId: Int): File? =
         pdfFile(bookId).takeIf { it.isFile && it.length() > 0L }
 
+    override suspend fun deleteDownloadedPdf(bookId: Int) = withContext(Dispatchers.IO) {
+        val file = pdfFile(bookId)
+        if (file.exists() && !file.delete()) {
+            throw IOException("Не удалось удалить PDF-файл")
+        }
+    }
+
     private suspend fun pdfFile(bookId: Int): File =
         File(File(filesRoot, sessionManager.accountKey()), "$bookId.pdf")
 }

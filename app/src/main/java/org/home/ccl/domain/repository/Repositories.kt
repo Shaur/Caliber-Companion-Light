@@ -20,4 +20,6 @@ interface BookFileRepository {
     suspend fun downloadPdf(book: BookDetails): File
 
     suspend fun downloadedPdf(bookId: Int): File?
+
+    suspend fun deleteDownloadedPdf(bookId: Int)
 }

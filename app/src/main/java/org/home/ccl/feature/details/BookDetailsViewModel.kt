@@ -51,7 +51,7 @@ class BookDetailsViewModel(
 
     fun downloadPdf() {
         val book = _state.value.book ?: return
-        if (_state.value.isDownloading) return
+        if (_state.value.isDownloading || _state.value.isDeleting) return
         _state.update {
             it.copy(isDownloading = true, downloadMessage = null, error = null)
         }
@@ -78,6 +78,35 @@ class BookDetailsViewModel(
         }
     }
 
+    fun deletePdf() {
+        if (_state.value.downloadedPdf == null) return
+        if (_state.value.isDownloading || _state.value.isDeleting) return
+        _state.update {
+            it.copy(isDeleting = true, downloadMessage = null, error = null)
+        }
+        viewModelScope.launch {
+            try {
+                bookFileRepository.deleteDownloadedPdf(bookId)
+                _state.update {
+                    it.copy(
+                        isDeleting = false,
+                        downloadedPdf = null,
+                        downloadMessage = "Файл удалён с устройства",
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(
+                        isDeleting = false,
+                        error = error.toUserMessage(),
+                    )
+                }
+            }
+        }
+    }
+
     fun clearMessages() = _state.update {
         it.copy(error = null, downloadMessage = null)
     }
@@ -88,6 +117,7 @@ data class BookDetailsUiState(
     val downloadedPdf: File? = null,
     val isLoading: Boolean = true,
     val isDownloading: Boolean = false,
+    val isDeleting: Boolean = false,
     val downloadMessage: String? = null,
     val error: String? = null,
 )

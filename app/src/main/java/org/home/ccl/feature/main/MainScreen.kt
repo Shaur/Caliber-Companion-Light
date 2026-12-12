@@ -239,6 +239,7 @@ private fun BookDetailsHost(
         onBack = onBack,
         onRetry = detailsViewModel::load,
         onDownloadPdf = detailsViewModel::downloadPdf,
+        onDeletePdf = detailsViewModel::deletePdf,
         onOpenPdf = onOpenPdf,
         onClearMessages = detailsViewModel::clearMessages,
     )
