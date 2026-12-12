@@ -142,6 +142,9 @@ fun PdfReaderScreen(
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
                 ),
             )
 
@@ -236,6 +239,7 @@ private fun PdfReaderBottomBar(
     Surface(
         modifier = modifier.fillMaxWidth().height(READER_BOTTOM_BAR_HEIGHT),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),

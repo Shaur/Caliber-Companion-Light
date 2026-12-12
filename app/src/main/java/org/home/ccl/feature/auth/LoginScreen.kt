@@ -86,13 +86,16 @@ fun LoginScreen(
                 )
                 OutlinedTextField(
                     value = state.serverUrl,
-                    onValueChange = onServerUrlChange,
+                    onValueChange = { value ->
+                        onServerUrlChange(value.filterNot { it.isWhitespace() })
+                    },
                     modifier = Modifier.fillMaxWidth().testTag("serverUrlField"),
                     label = { Text("Адрес сервера") },
                     placeholder = { Text("http://192.168.1.10:8083") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Uri,
+                        autoCorrectEnabled = false,
                         imeAction = ImeAction.Next,
                     ),
                 )
