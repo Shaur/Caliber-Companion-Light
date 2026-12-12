@@ -13,6 +13,12 @@ data class AccountSettings(
     val username: String = "",
 )
 
+data class PdfReaderSettings(
+    val autoCrop: Boolean = false,
+    val continuousScroll: Boolean = false,
+    val rightToLeft: Boolean = false,
+)
+
 data class CatalogBook(
     val id: Int,
     val title: String,

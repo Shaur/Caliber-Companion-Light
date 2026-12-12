@@ -47,8 +47,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.io.File
 import org.home.ccl.AppContainer
 import org.home.ccl.CclApplication
+import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.model.UserProfile
 import org.home.ccl.feature.catalog.CatalogMode
 import org.home.ccl.feature.catalog.CatalogScreen
@@ -63,6 +65,7 @@ fun MainScreen(
     serverUrl: String,
     isLoggingOut: Boolean,
     onLogout: () -> Unit,
+    onOpenPdf: (BookDetails, File) -> Unit,
 ) {
     var currentTabName by rememberSaveable { mutableStateOf(MainTab.LIBRARY.name) }
     val currentTab = MainTab.valueOf(currentTabName)
@@ -97,10 +100,12 @@ fun MainScreen(
                         MainTab.LIBRARY -> CollectionAdaptiveScreen(
                             mode = CatalogMode.LIBRARY,
                             expanded = expanded,
+                            onOpenPdf = onOpenPdf,
                         )
                         MainTab.DISCOVER -> CollectionAdaptiveScreen(
                             mode = CatalogMode.DISCOVER,
                             expanded = expanded,
+                            onOpenPdf = onOpenPdf,
                         )
                         MainTab.PROFILE -> ProfileScreen(
                             user = user,
@@ -145,6 +150,7 @@ private fun MainNavigationRail(
 private fun CollectionAdaptiveScreen(
     mode: CatalogMode,
     expanded: Boolean,
+    onOpenPdf: (BookDetails, File) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as CclApplication
     val container = app.container
@@ -188,6 +194,7 @@ private fun CollectionAdaptiveScreen(
                 bookId = bookId,
                 container = container,
                 onBack = { selectedBookId = null },
+                onOpenPdf = onOpenPdf,
             )
         }
     }
@@ -214,6 +221,7 @@ private fun BookDetailsHost(
     bookId: Int,
     container: AppContainer,
     onBack: () -> Unit,
+    onOpenPdf: (BookDetails, File) -> Unit,
 ) {
     val detailsViewModel: BookDetailsViewModel = viewModel(
         key = "details-$bookId",
@@ -231,6 +239,7 @@ private fun BookDetailsHost(
         onBack = onBack,
         onRetry = detailsViewModel::load,
         onDownloadPdf = detailsViewModel::downloadPdf,
+        onOpenPdf = onOpenPdf,
         onClearMessages = detailsViewModel::clearMessages,
     )
 }

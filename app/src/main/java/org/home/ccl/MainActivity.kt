@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,6 +20,8 @@ import org.home.ccl.feature.auth.AuthStatus
 import org.home.ccl.feature.auth.AuthViewModel
 import org.home.ccl.feature.auth.LoginScreen
 import org.home.ccl.feature.main.MainScreen
+import org.home.ccl.feature.reader.PdfReaderDestination
+import org.home.ccl.feature.reader.PdfReaderScreen
 import org.home.ccl.ui.theme.CclTheme
 import org.home.ccl.ui.viewModelFactory
 
@@ -35,6 +40,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            var readerDestination by rememberSaveable {
+                mutableStateOf<PdfReaderDestination?>(null)
+            }
             CclTheme {
                 val state by authViewModel.state.collectAsStateWithLifecycle()
                 when (state.status) {
@@ -46,14 +54,26 @@ class MainActivity : ComponentActivity() {
                         onPasswordChange = authViewModel::updatePassword,
                         onLogin = authViewModel::login,
                     )
-                    AuthStatus.AUTHENTICATED -> state.user?.let { user ->
-                        MainScreen(
-                            user = user,
-                            serverUrl = state.serverUrl,
-                            isLoggingOut = state.isSubmitting,
-                            onLogout = authViewModel::logout,
-                        )
-                    } ?: RestoringScreen()
+                    AuthStatus.AUTHENTICATED -> {
+                        val reader = readerDestination
+                        when {
+                            reader != null -> PdfReaderScreen(
+                                destination = reader,
+                                container = container,
+                                onBack = { readerDestination = null },
+                            )
+                            state.user != null -> MainScreen(
+                                user = state.user!!,
+                                serverUrl = state.serverUrl,
+                                isLoggingOut = state.isSubmitting,
+                                onLogout = authViewModel::logout,
+                                onOpenPdf = { book, file ->
+                                    readerDestination = PdfReaderDestination(book.id, book.title, file)
+                                },
+                            )
+                            else -> RestoringScreen()
+                        }
+                    }
                 }
             }
         }

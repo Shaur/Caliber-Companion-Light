@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.home.ccl.domain.model.AccountSettings
+import org.home.ccl.domain.model.PdfReaderSettings
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
 
@@ -18,6 +19,9 @@ class SettingsStore(
     private val serverUrlKey = stringPreferencesKey("server_url")
     private val usernameKey = stringPreferencesKey("username")
     private val catalogListModeKey = booleanPreferencesKey("catalog_list_mode")
+    private val pdfAutoCropKey = booleanPreferencesKey("pdf_auto_crop")
+    private val pdfContinuousKey = booleanPreferencesKey("pdf_continuous_scroll")
+    private val pdfRightToLeftKey = booleanPreferencesKey("pdf_right_to_left")
 
     val accountFlow: Flow<AccountSettings> = context.settingsDataStore.data.map { prefs ->
         AccountSettings(
@@ -28,6 +32,14 @@ class SettingsStore(
 
     val catalogListModeFlow: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
         prefs[catalogListModeKey] ?: false
+    }
+
+    val pdfReaderSettingsFlow: Flow<PdfReaderSettings> = context.settingsDataStore.data.map { prefs ->
+        PdfReaderSettings(
+            autoCrop = prefs[pdfAutoCropKey] ?: false,
+            continuousScroll = prefs[pdfContinuousKey] ?: false,
+            rightToLeft = prefs[pdfRightToLeftKey] ?: false,
+        )
     }
 
     suspend fun account(): AccountSettings = accountFlow.first()
@@ -50,5 +62,17 @@ class SettingsStore(
         context.settingsDataStore.edit { prefs ->
             prefs[catalogListModeKey] = enabled
         }
+    }
+
+    suspend fun setPdfAutoCrop(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs -> prefs[pdfAutoCropKey] = enabled }
+    }
+
+    suspend fun setPdfContinuousScroll(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs -> prefs[pdfContinuousKey] = enabled }
+    }
+
+    suspend fun setPdfRightToLeft(enabled: Boolean) {
+        context.settingsDataStore.edit { prefs -> prefs[pdfRightToLeftKey] = enabled }
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
@@ -60,6 +61,7 @@ fun BookDetailsScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onDownloadPdf: () -> Unit,
+    onOpenPdf: (BookDetails, File) -> Unit,
     onClearMessages: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -118,6 +120,7 @@ fun BookDetailsScreen(
                     book = book,
                     state = state,
                     onDownloadPdf = onDownloadPdf,
+                    onOpenPdf = onOpenPdf,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             }
@@ -130,6 +133,7 @@ private fun BookDetailsContent(
     book: BookDetails,
     state: BookDetailsUiState,
     onDownloadPdf: () -> Unit,
+    onOpenPdf: (BookDetails, File) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
@@ -168,6 +172,7 @@ private fun BookDetailsContent(
                     downloadedPdf = state.downloadedPdf,
                     isDownloading = state.isDownloading,
                     onDownloadPdf = onDownloadPdf,
+                    onOpenPdf = { file -> onOpenPdf(book, file) },
                 )
             }
             if (book.rating != null && book.rating > 0) {
@@ -276,6 +281,7 @@ private fun DownloadSection(
     downloadedPdf: File?,
     isDownloading: Boolean,
     onDownloadPdf: () -> Unit,
+    onOpenPdf: (File) -> Unit,
 ) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -284,7 +290,18 @@ private fun DownloadSection(
             val pdf = book.pdfFormat
             when {
                 pdf != null -> {
-                    Button(
+                    downloadedPdf?.let { file ->
+                        Button(
+                            onClick = { onOpenPdf(file) },
+                            modifier = Modifier.fillMaxWidth().testTag("readPdfButton"),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Читать PDF")
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    FilledTonalButton(
                         onClick = onDownloadPdf,
                         enabled = !isDownloading,
                         modifier = Modifier.fillMaxWidth().testTag("downloadPdfButton"),

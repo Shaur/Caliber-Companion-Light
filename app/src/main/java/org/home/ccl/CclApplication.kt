@@ -5,9 +5,15 @@ import coil.ImageLoader
 import coil.ImageLoaderFactory
 import coil.disk.DiskCache
 import coil.memory.MemoryCache
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 
 class CclApplication : Application(), ImageLoaderFactory {
     val container by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        PDFBoxResourceLoader.init(this)
+    }
 
     override fun newImageLoader(): ImageLoader = ImageLoader.Builder(this)
         .okHttpClient { container.okHttpClient }
