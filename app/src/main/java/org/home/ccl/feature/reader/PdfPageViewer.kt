@@ -215,9 +215,10 @@ private fun PdfContinuousViewer(
     var initialScrollDone by remember(document) { mutableStateOf(false) }
     var lastReportedPage by remember(document) { mutableStateOf(currentPage.coerceIn(0, document.pageCount - 1)) }
     val onChangedLatest by rememberUpdatedState(onPageChanged)
+    val currentPageLatest by rememberUpdatedState(currentPage)
 
     LaunchedEffect(document) {
-        val target = currentPage.coerceIn(0, document.pageCount - 1)
+        val target = currentPageLatest.coerceIn(0, document.pageCount - 1)
         lastReportedPage = target
         snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > 0 }
         listState.scrollToItem(target)

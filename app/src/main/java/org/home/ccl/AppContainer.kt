@@ -1,6 +1,7 @@
 package org.home.ccl
 
 import android.content.Context
+import androidx.room.Room
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -8,9 +9,13 @@ import okhttp3.OkHttpClient
 import org.home.ccl.core.security.CredentialStore
 import org.home.ccl.data.api.InMemoryCookieJar
 import org.home.ccl.data.auth.SessionManager
+import org.home.ccl.data.local.AppDatabase
 import org.home.ccl.data.local.SettingsStore
 import org.home.ccl.data.repository.BookFileRepositoryImpl
 import org.home.ccl.data.repository.CatalogRepositoryImpl
+import org.home.ccl.data.sync.KoSyncClient
+import org.home.ccl.data.sync.ReadingProgressRepository
+import org.home.ccl.data.sync.WorkManagerProgressSyncScheduler
 
 class AppContainer(
     context: Context,
@@ -41,4 +46,19 @@ class AppContainer(
         filesRoot = File(context.filesDir, "books"),
         sessionManager = sessionManager,
     )
+
+    private val database by lazy {
+        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ccl.db").build()
+    }
+    private val koSyncClient by lazy { KoSyncClient(sessionManager, settingsStore, okHttpClient, json) }
+    private val progressSyncScheduler by lazy { WorkManagerProgressSyncScheduler(context.applicationContext) }
+
+    val readingProgressRepository by lazy {
+        ReadingProgressRepository(
+            sessionManager = sessionManager,
+            dao = database.readingProgressDao(),
+            client = koSyncClient,
+            scheduler = progressSyncScheduler,
+        )
+    }
 }

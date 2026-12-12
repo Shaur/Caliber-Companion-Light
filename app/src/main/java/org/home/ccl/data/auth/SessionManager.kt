@@ -133,6 +133,17 @@ class SessionManager(
             .take(ACCOUNT_KEY_LENGTH)
     }
 
+    suspend fun <T> withKoSyncCredentials(
+        block: suspend (serverUrl: String, username: String, password: String) -> T,
+    ): T {
+        val account = settingsStore.account()
+        val password = credentialStore.getPassword()
+        if (account.serverUrl.isBlank() || account.username.isBlank() || password.isNullOrEmpty()) {
+            throw IOException("Войдите в аккаунт для KOSync")
+        }
+        return block(ServerUrl.normalize(account.serverUrl), account.username.trim(), password)
+    }
+
     private suspend fun ensureAuthenticated(): Pair<CwngApi, String> {
         val account = settingsStore.account()
         if (account.serverUrl.isBlank() || account.username.isBlank()) {

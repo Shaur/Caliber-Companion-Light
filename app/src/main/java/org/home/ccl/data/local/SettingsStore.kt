@@ -1,6 +1,7 @@
 package org.home.ccl.data.local
 
 import android.content.Context
+import java.util.UUID
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -22,6 +23,7 @@ class SettingsStore(
     private val pdfAutoCropKey = booleanPreferencesKey("pdf_auto_crop")
     private val pdfContinuousKey = booleanPreferencesKey("pdf_continuous_scroll")
     private val pdfRightToLeftKey = booleanPreferencesKey("pdf_right_to_left")
+    private val koSyncDeviceIdKey = stringPreferencesKey("kosync_device_id")
 
     val accountFlow: Flow<AccountSettings> = context.settingsDataStore.data.map { prefs ->
         AccountSettings(
@@ -56,6 +58,15 @@ class SettingsStore(
             prefs.remove(serverUrlKey)
             prefs.remove(usernameKey)
         }
+    }
+
+    suspend fun koSyncDeviceId(): String {
+        var resolvedId: String? = null
+        context.settingsDataStore.edit { prefs ->
+            val existing = prefs[koSyncDeviceIdKey]?.takeIf { it.isNotBlank() }
+            resolvedId = existing ?: UUID.randomUUID().toString().also { prefs[koSyncDeviceIdKey] = it }
+        }
+        return requireNotNull(resolvedId)
     }
 
     suspend fun setCatalogListMode(enabled: Boolean) {

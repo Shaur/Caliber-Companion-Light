@@ -25,8 +25,12 @@ import androidx.compose.material.icons.automirrored.filled.LastPage
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.NavigateBefore
 import androidx.compose.material.icons.automirrored.filled.NavigateNext
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.FirstPage
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
@@ -62,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.home.ccl.AppContainer
 import org.home.ccl.core.pdf.PdfTableOfContents
+import org.home.ccl.data.sync.ReadingSyncStatus
 import org.home.ccl.domain.model.PdfReaderSettings
 import org.home.ccl.ui.viewModelFactory
 
@@ -72,9 +79,27 @@ fun PdfReaderScreen(
     container: AppContainer,
     onBack: () -> Unit,
 ) {
+    val readerStore = remember(destination.file) { ViewModelStore() }
+    val readerStoreOwner = remember(readerStore) {
+        object : ViewModelStoreOwner {
+            override val viewModelStore: ViewModelStore = readerStore
+        }
+    }
+    DisposableEffect(readerStore) {
+        onDispose { readerStore.clear() }
+    }
+
     val readerViewModel: PdfReaderViewModel = viewModel(
-        key = "pdf-reader-${destination.bookId}",
-        factory = viewModelFactory { PdfReaderViewModel(container.settingsStore) },
+        viewModelStoreOwner = readerStoreOwner,
+        key = "pdf-reader-${destination.file.absolutePath}",
+        factory = viewModelFactory {
+            PdfReaderViewModel(
+                settingsStore = container.settingsStore,
+                progressRepository = container.readingProgressRepository,
+                bookId = destination.bookId,
+                file = destination.file,
+            )
+        },
     )
     val state by readerViewModel.state.collectAsStateWithLifecycle()
     var showOverlay by remember(destination.file) { mutableStateOf(true) }
@@ -98,7 +123,9 @@ fun PdfReaderScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-        if (state.error == null) {
+        if (!state.isPositionResolved) {
+            ReaderPositionLoading()
+        } else if (state.error == null) {
             PdfPageViewer(
                 file = destination.file,
                 currentPage = state.currentPage,
@@ -132,6 +159,7 @@ fun PdfReaderScreen(
                     }
                 },
                 actions = {
+                    KoSyncStatusIcon(state.syncStatus)
                     if (state.pageCount > 0) {
                         Text(
                             "${state.currentPage + 1} / ${state.pageCount}",
@@ -148,7 +176,7 @@ fun PdfReaderScreen(
                 ),
             )
 
-            if (state.error == null) {
+            if (state.error == null && state.isPositionResolved) {
                 PdfReaderBottomBar(
                     modifier = Modifier.align(Alignment.BottomCenter),
                     pageIndex = state.currentPage,
@@ -210,6 +238,37 @@ private fun ImmersiveReaderEffect() {
         controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
+}
+
+@Composable
+private fun ReaderPositionLoading() {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        CircularProgressIndicator()
+        Spacer(Modifier.height(12.dp))
+        Text(
+            "Восстанавливаем позицию чтения…",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun KoSyncStatusIcon(status: ReadingSyncStatus) {
+    val (icon, description) = when (status) {
+        ReadingSyncStatus.RESOLVING -> Icons.Filled.Sync to "KOSync: восстановление позиции"
+        ReadingSyncStatus.SYNCED -> Icons.Filled.CloudDone to "KOSync: синхронизировано"
+        ReadingSyncStatus.PENDING -> Icons.Filled.CloudUpload to "KOSync: ожидает синхронизации"
+        ReadingSyncStatus.UNAVAILABLE -> Icons.Filled.CloudOff to "KOSync: недоступен, позиция сохранена локально"
+    }
+    Icon(
+        imageVector = icon,
+        contentDescription = description,
+        modifier = Modifier.padding(end = 4.dp).size(20.dp),
+    )
 }
 
 @Composable

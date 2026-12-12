@@ -13,13 +13,15 @@
 - двухпанельный catalog/details на разложенном Fold;
 - карточка книги и потоковое скачивание PDF с проверкой `%PDF-`;
 - PDF reader: paged/continuous, LTR/RTL, per-page crop и оглавление;
+- локальная позиция в Room и обязательная KOSync-синхронизация;
+- offline queue через WorkManager и разрешение конфликтов по timestamp;
 - хранение пароля через Android Keystore (AES/GCM).
 
-KOSync и Room подключаются следующими этапами. Текущая позиция PDF живёт только в reader session и **ещё не синхронизируется**. EPUB — после PDF.
+EPUB reader — следующий этап.
 
 ## Технологии
 
-Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, DataStore, Coil, coroutines. Рендеринг PDF — `android.graphics.pdf.PdfRenderer`; PDFBox-Android используется только для document outline. Один Gradle-модуль `:app`; разделение по `core`, `data`, `domain` и `feature`.
+Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room, DataStore, WorkManager, Coil, coroutines. Рендеринг PDF — `android.graphics.pdf.PdfRenderer`; PDFBox-Android используется только для document outline. Один Gradle-модуль `:app`; разделение по `core`, `data`, `domain` и `feature`.
 
 - `minSdk 28`
 - `targetSdk / compileSdk 37`
@@ -51,7 +53,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 Reader открывает уже скачанный локальный файл. Paged-режим вписывает страницу в доступную область (`ContentScale.Fit`), continuous заполняет ширину экрана. Обрезка белых полей вычисляется и кэшируется отдельно для каждой страницы; если probe не удался, используется исходная страница. Все обращения к не-thread-safe `PdfRenderer` сериализуются одной блокировкой, включая закрытие документа.
 
-В continuous начальная прокрутка завершается до подписки на visible-page callbacks, а первый echo пропускается. Это условие нужно сохранить при подключении KOSync: открытие книги не должно отправлять page 1 поверх сохранённой серверной позиции.
+В continuous начальная прокрутка завершается до подписки на visible-page callbacks, а первый echo пропускается. До показа viewer разрешается local/remote позиция; начальный render только завершает позиционирование и не создаёт KOSync update.
+
+## KOSync
+
+Document ID — актуальный KOReader `util.partialMD5()`: до 12 сэмплов по 1024 байта на offsets `0, 1024, 4096, …, 1024·4^i`. PDF locator на сервере one-based, локально Room хранит zero-based page index; процент передаётся отдельно в диапазоне `0..1`.
+
+При открытии выбирается более новая local/remote revision. Pending local выигрывает равный timestamp, а локальные timestamp монотонны для каждой книги, поэтому быстрые переходы внутри одной секунды не теряются. Изменения сначала сохраняются в Room, затем WorkManager с Connectivity constraint и exponential backoff выполняет PUT. `accepted:false` считается конфликтом, даже если HTTP status 200.
+
+Пароль для Basic Auth читается из Keystore только на время запроса. Используется shared KOSync без private per-device journal. CWNG может отклонить cross-device update с меньшим процентом; при `accepted:false` surviving server position становится локальной. Статус в reader показывает synced/pending/unavailable; сетевая ошибка не мешает открыть локальный PDF.
 
 ## Лицензия
 
