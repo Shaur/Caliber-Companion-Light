@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,7 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -73,8 +76,14 @@ fun MainScreen(
 ) {
     var currentTabName by rememberSaveable { mutableStateOf(MainTab.LIBRARY.name) }
     val currentTab = MainTab.valueOf(currentTabName)
+    val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = maxWidth >= EXPANDED_WIDTH
+        val bottomContentPadding = if (expanded) {
+            0.dp
+        } else {
+            with(density) { WindowInsets.navigationBars.getBottom(this).toDp() } + NAVIGATION_CONTENT_CLEARANCE
+        }
         Row(Modifier.fillMaxSize()) {
             if (expanded) {
                 MainNavigationRail(
@@ -85,25 +94,19 @@ fun MainScreen(
             Scaffold(
                 modifier = Modifier.weight(1f),
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                bottomBar = {
-                    if (!expanded) {
-                        FloatingMainNavigation(
-                            currentTab = currentTab,
-                            onTabSelected = { currentTabName = it.name },
-                        )
-                    }
-                },
             ) { padding ->
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     when (currentTab) {
                         MainTab.LIBRARY -> CollectionAdaptiveScreen(
                             mode = CatalogMode.LIBRARY,
                             expanded = expanded,
+                            bottomContentPadding = bottomContentPadding,
                             onOpenPdf = onOpenPdf,
                         )
                         MainTab.DISCOVER -> CollectionAdaptiveScreen(
                             mode = CatalogMode.DISCOVER,
                             expanded = expanded,
+                            bottomContentPadding = bottomContentPadding,
                             onOpenPdf = onOpenPdf,
                         )
                         MainTab.PROFILE -> ProfileScreen(
@@ -111,6 +114,14 @@ fun MainScreen(
                             serverUrl = serverUrl,
                             isLoggingOut = isLoggingOut,
                             onLogout = onLogout,
+                            bottomContentPadding = bottomContentPadding,
+                        )
+                    }
+                    if (!expanded) {
+                        FloatingMainNavigation(
+                            currentTab = currentTab,
+                            onTabSelected = { currentTabName = it.name },
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
                 }
@@ -123,9 +134,10 @@ fun MainScreen(
 private fun FloatingMainNavigation(
     currentTab: MainTab,
     onTabSelected: (MainTab) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -192,6 +204,7 @@ private fun MainNavigationRail(
 private fun CollectionAdaptiveScreen(
     mode: CatalogMode,
     expanded: Boolean,
+    bottomContentPadding: Dp,
     onOpenPdf: (BookDetails, File) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as CclApplication
@@ -217,6 +230,7 @@ private fun CollectionAdaptiveScreen(
         CatalogScreen(
             state = state,
             selectedBookId = selectedBookId,
+            bottomContentPadding = bottomContentPadding,
             onBookClick = { selectedBookId = it },
             onQueryChange = catalogViewModel::updateQuery,
             onClearQuery = catalogViewModel::clearQuery,
@@ -235,6 +249,7 @@ private fun CollectionAdaptiveScreen(
             BookDetailsHost(
                 bookId = bookId,
                 container = container,
+                bottomContentPadding = bottomContentPadding,
                 onBack = { selectedBookId = null },
                 onOpenPdf = onOpenPdf,
             )
@@ -262,6 +277,7 @@ private fun CollectionAdaptiveScreen(
 private fun BookDetailsHost(
     bookId: Int,
     container: AppContainer,
+    bottomContentPadding: Dp,
     onBack: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
 ) {
@@ -278,6 +294,7 @@ private fun BookDetailsHost(
     val state by detailsViewModel.state.collectAsStateWithLifecycle()
     BookDetailsScreen(
         state = state,
+        bottomContentPadding = bottomContentPadding,
         onBack = onBack,
         onRetry = detailsViewModel::load,
         onDownloadPdf = detailsViewModel::downloadPdf,
@@ -315,6 +332,7 @@ private fun ProfileScreen(
     serverUrl: String,
     isLoggingOut: Boolean,
     onLogout: () -> Unit,
+    bottomContentPadding: Dp,
 ) {
     Column(
         modifier = Modifier
@@ -388,6 +406,7 @@ private fun ProfileScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(bottomContentPadding))
         }
     }
 }
@@ -400,3 +419,4 @@ private enum class MainTab(val label: String, val icon: ImageVector) {
 
 private val EXPANDED_WIDTH = 840.dp
 private val CATALOG_PANE_WIDTH = 380.dp
+private val NAVIGATION_CONTENT_CLEARANCE = 88.dp

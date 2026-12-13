@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
 import java.util.Locale
@@ -60,6 +61,7 @@ import org.home.ccl.feature.catalog.BookCover
 @Composable
 fun BookDetailsScreen(
     state: BookDetailsUiState,
+    bottomContentPadding: Dp = 0.dp,
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onDownloadPdf: () -> Unit,
@@ -77,7 +79,12 @@ fun BookDetailsScreen(
     }
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = bottomContentPadding),
+            )
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -123,6 +130,7 @@ fun BookDetailsScreen(
                 BookDetailsContent(
                     book = book,
                     state = state,
+                    bottomContentPadding = bottomContentPadding,
                     onDownloadPdf = onDownloadPdf,
                     onDeletePdf = onDeletePdf,
                     onOpenPdf = onOpenPdf,
@@ -137,6 +145,7 @@ fun BookDetailsScreen(
 private fun BookDetailsContent(
     book: BookDetails,
     state: BookDetailsUiState,
+    bottomContentPadding: Dp,
     onDownloadPdf: () -> Unit,
     onDeletePdf: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
@@ -147,7 +156,12 @@ private fun BookDetailsContent(
         val locale = LocalLocale.current.platformLocale
         LazyColumn(
             modifier = Modifier.fillMaxSize().testTag("bookDetails"),
-            contentPadding = PaddingValues(20.dp),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                top = 20.dp,
+                end = 20.dp,
+                bottom = 20.dp + bottomContentPadding,
+            ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item {

@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import org.home.ccl.domain.model.CatalogBook
@@ -74,6 +75,7 @@ import org.home.ccl.domain.model.CatalogBook
 fun CatalogScreen(
     state: CatalogUiState,
     selectedBookId: Int?,
+    bottomContentPadding: Dp = 0.dp,
     onBookClick: (Int) -> Unit,
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
@@ -97,7 +99,12 @@ fun CatalogScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = bottomContentPadding),
+            )
+        },
         topBar = {
             TopAppBar(
                 title = {
@@ -191,6 +198,7 @@ fun CatalogScreen(
                         CatalogList(
                             state = state,
                             selectedBookId = selectedBookId,
+                            bottomContentPadding = bottomContentPadding,
                             onBookClick = onBookClick,
                             onLoadNext = onLoadNext,
                         )
@@ -198,6 +206,7 @@ fun CatalogScreen(
                         CatalogGrid(
                             state = state,
                             selectedBookId = selectedBookId,
+                            bottomContentPadding = bottomContentPadding,
                             onBookClick = onBookClick,
                             onLoadNext = onLoadNext,
                         )
@@ -212,6 +221,7 @@ fun CatalogScreen(
 private fun CatalogGrid(
     state: CatalogUiState,
     selectedBookId: Int?,
+    bottomContentPadding: Dp,
     onBookClick: (Int) -> Unit,
     onLoadNext: () -> Unit,
 ) {
@@ -228,7 +238,12 @@ private fun CatalogGrid(
             columns = GridCells.Fixed(columns),
             state = gridState,
             modifier = Modifier.fillMaxSize().testTag("catalogGrid"),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                top = 16.dp,
+                end = 16.dp,
+                bottom = 16.dp + bottomContentPadding,
+            ),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
@@ -254,6 +269,7 @@ private fun CatalogGrid(
 private fun CatalogList(
     state: CatalogUiState,
     selectedBookId: Int?,
+    bottomContentPadding: Dp,
     onBookClick: (Int) -> Unit,
     onLoadNext: () -> Unit,
 ) {
@@ -267,7 +283,12 @@ private fun CatalogList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize().testTag("catalogList"),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp,
+            top = 16.dp,
+            end = 16.dp,
+            bottom = 16.dp + bottomContentPadding,
+        ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         items(state.items, key = { it.id }) { book ->
