@@ -11,18 +11,20 @@ A native Android client for **Calibre-Web NextGen (CWNG)**. The catalog is inspi
 - grid/list layouts with an adaptive column count;
 - NavigationBar on compact screens and NavigationRail on wide screens;
 - two-pane catalog/details layout on an unfolded Fold;
-- book details and streaming PDF downloads with `%PDF-` signature validation;
+- book details and streaming PDF/EPUB downloads with format validation;
 - PDF reader: paged/continuous modes, LTR/RTL, per-page cropping, and table of contents;
-- local reading position in Room and integrated KOSync synchronization;
+- PDF reading position in Room and integrated KOSync synchronization;
+- EPUB reader based on Readium: paged/continuous modes, table of contents, font size, and light/dark/sepia themes;
+- independent local EPUB positions stored as Readium Locator JSON in Room;
 - Russian and English UI, including errors and accessibility text;
 - offline queue through WorkManager and timestamp-based conflict resolution;
 - password storage with Android Keystore (AES/GCM).
 
-The EPUB reader is the next milestone.
+EPUB KOSync is the next milestone. EPUB positions currently remain local and are never sent to the PDF synchronization pipeline.
 
 ## Technologies
 
-Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room, DataStore, WorkManager, Coil, and coroutines. PDF rendering uses `android.graphics.pdf.PdfRenderer`; PDFBox-Android is used only for the document outline. The project has a single Gradle module, `:app`, split into `core`, `data`, `domain`, and `feature` packages.
+Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room, DataStore, WorkManager, Coil, Readium Kotlin Toolkit 3.4.0, and coroutines. PDF rendering uses `android.graphics.pdf.PdfRenderer`; PDFBox-Android is used only for the document outline. EPUB rendering uses the stable Readium `EpubNavigatorFragment`. The project has a single Gradle module, `:app`, split into `core`, `data`, `domain`, and `feature` packages.
 
 - `minSdk 28`
 - `targetSdk / compileSdk 37`
@@ -31,7 +33,7 @@ Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room
 ## Build and tests
 
 ```bash
-./gradlew assembleDebug testDebugUnitTest
+./gradlew assembleDebug testDebugUnitTest lintDebug
 ```
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
@@ -60,7 +62,13 @@ The reader opens an already downloaded local file. Paged mode fits each page int
 
 In continuous mode, initial scrolling finishes before visible-page callbacks are subscribed, and the first echo is skipped. The local/remote position is resolved before the viewer is shown; the initial render only completes positioning and does not create a KOSync update.
 
-## KOSync
+## EPUB reader
+
+EPUB files open offline after download. Readium runs in a dedicated `FragmentActivity`; the surrounding controls and settings use Compose Material 3. The reader supports paged and continuous navigation, table of contents, font-size adjustment, light/dark/sepia themes, and Fold configuration changes.
+
+Positions are stored locally as Readium Locator JSON. Room distinguishes PDF and EPUB records with an `account + book + format` primary key, so both formats of the same book keep independent positions. EPUB does not use the PDF KOSync repository or WorkManager scheduler. A Readium Locator/CFI is not a KOReader XPointer; EPUB KOSync requires a separate conversion layer.
+
+## PDF KOSync
 
 The document ID uses KOReader's current `util.partialMD5()` algorithm: up to 12 samples of 1024 bytes at offsets `0, 1024, 4096, …, 1024·4^i`. The PDF locator is one-based on the server, while Room stores a zero-based page index locally; the percentage is sent separately in the `0..1` range.
 

@@ -3,6 +3,7 @@ package org.home.ccl.data.local
 import android.content.Context
 import java.util.UUID
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -10,6 +11,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import org.home.ccl.domain.model.AccountSettings
+import org.home.ccl.domain.model.EpubReaderSettings
+import org.home.ccl.domain.model.EpubReaderTheme
 import org.home.ccl.domain.model.PdfReaderSettings
 
 private val Context.settingsDataStore by preferencesDataStore(name = "settings")
@@ -23,6 +26,9 @@ class SettingsStore(
     private val pdfAutoCropKey = booleanPreferencesKey("pdf_auto_crop")
     private val pdfContinuousKey = booleanPreferencesKey("pdf_continuous_scroll")
     private val pdfRightToLeftKey = booleanPreferencesKey("pdf_right_to_left")
+    private val epubContinuousKey = booleanPreferencesKey("epub_continuous_scroll")
+    private val epubFontSizeKey = doublePreferencesKey("epub_font_size")
+    private val epubThemeKey = stringPreferencesKey("epub_theme")
     private val koSyncDeviceIdKey = stringPreferencesKey("kosync_device_id")
 
     val accountFlow: Flow<AccountSettings> = context.settingsDataStore.data.map { prefs ->
@@ -41,6 +47,16 @@ class SettingsStore(
             autoCrop = prefs[pdfAutoCropKey] ?: false,
             continuousScroll = prefs[pdfContinuousKey] ?: false,
             rightToLeft = prefs[pdfRightToLeftKey] ?: false,
+        )
+    }
+
+    val epubReaderSettingsFlow: Flow<EpubReaderSettings> = context.settingsDataStore.data.map { prefs ->
+        EpubReaderSettings(
+            continuousScroll = prefs[epubContinuousKey] ?: false,
+            fontSize = prefs[epubFontSizeKey]?.takeIf { it.isFinite() }?.coerceIn(0.8, 2.0) ?: 1.0,
+            theme = prefs[epubThemeKey]?.let { value ->
+                runCatching { EpubReaderTheme.valueOf(value) }.getOrDefault(EpubReaderTheme.LIGHT)
+            } ?: EpubReaderTheme.LIGHT,
         )
     }
 
@@ -85,5 +101,13 @@ class SettingsStore(
 
     suspend fun setPdfRightToLeft(enabled: Boolean) {
         context.settingsDataStore.edit { prefs -> prefs[pdfRightToLeftKey] = enabled }
+    }
+
+    suspend fun saveEpubReaderSettings(settings: EpubReaderSettings) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[epubContinuousKey] = settings.continuousScroll
+            prefs[epubFontSizeKey] = settings.fontSize.coerceIn(0.8, 2.0)
+            prefs[epubThemeKey] = settings.theme.name
+        }
     }
 }

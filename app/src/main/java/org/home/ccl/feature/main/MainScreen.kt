@@ -76,6 +76,7 @@ fun MainScreen(
     isLoggingOut: Boolean,
     onLogout: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
+    onOpenEpub: (BookDetails, File) -> Unit,
 ) {
     var currentTabName by rememberSaveable { mutableStateOf(MainTab.LIBRARY.name) }
     val currentTab = MainTab.valueOf(currentTabName)
@@ -105,12 +106,14 @@ fun MainScreen(
                             expanded = expanded,
                             bottomContentPadding = bottomContentPadding,
                             onOpenPdf = onOpenPdf,
+                            onOpenEpub = onOpenEpub,
                         )
                         MainTab.DISCOVER -> CollectionAdaptiveScreen(
                             mode = CatalogMode.DISCOVER,
                             expanded = expanded,
                             bottomContentPadding = bottomContentPadding,
                             onOpenPdf = onOpenPdf,
+                            onOpenEpub = onOpenEpub,
                         )
                         MainTab.PROFILE -> ProfileScreen(
                             user = user,
@@ -209,6 +212,7 @@ private fun CollectionAdaptiveScreen(
     expanded: Boolean,
     bottomContentPadding: Dp,
     onOpenPdf: (BookDetails, File) -> Unit,
+    onOpenEpub: (BookDetails, File) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as CclApplication
     val container = app.container
@@ -255,6 +259,7 @@ private fun CollectionAdaptiveScreen(
                 bottomContentPadding = bottomContentPadding,
                 onBack = { selectedBookId = null },
                 onOpenPdf = onOpenPdf,
+                onOpenEpub = onOpenEpub,
             )
         }
     }
@@ -283,6 +288,7 @@ private fun BookDetailsHost(
     bottomContentPadding: Dp,
     onBack: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
+    onOpenEpub: (BookDetails, File) -> Unit,
 ) {
     val detailsViewModel: BookDetailsViewModel = viewModel(
         key = "details-$bookId",
@@ -301,8 +307,11 @@ private fun BookDetailsHost(
         onBack = onBack,
         onRetry = detailsViewModel::load,
         onDownloadPdf = detailsViewModel::downloadPdf,
+        onDownloadEpub = detailsViewModel::downloadEpub,
         onDeletePdf = detailsViewModel::deletePdf,
+        onDeleteEpub = detailsViewModel::deleteEpub,
         onOpenPdf = onOpenPdf,
+        onOpenEpub = onOpenEpub,
         onClearMessages = detailsViewModel::clearMessages,
     )
 }

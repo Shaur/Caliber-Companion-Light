@@ -9,7 +9,9 @@ import okhttp3.OkHttpClient
 import org.home.ccl.core.security.CredentialStore
 import org.home.ccl.data.api.InMemoryCookieJar
 import org.home.ccl.data.auth.SessionManager
+import org.home.ccl.data.epub.EpubReaderRepository
 import org.home.ccl.data.local.AppDatabase
+import org.home.ccl.data.local.EpubProgressRepository
 import org.home.ccl.data.local.SettingsStore
 import org.home.ccl.data.repository.BookFileRepositoryImpl
 import org.home.ccl.data.repository.CatalogRepositoryImpl
@@ -23,6 +25,7 @@ class AppContainer(
     private val cookieJar = InMemoryCookieJar()
 
     val settingsStore = SettingsStore(context.applicationContext)
+    val epubReaderRepository = EpubReaderRepository(context.applicationContext)
     val credentialStore = CredentialStore(context.applicationContext)
     val json = Json { ignoreUnknownKeys = true }
 
@@ -48,9 +51,12 @@ class AppContainer(
     )
 
     private val database by lazy {
-        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ccl.db").build()
+        Room.databaseBuilder(context.applicationContext, AppDatabase::class.java, "ccl.db")
+            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .build()
     }
     private val koSyncClient by lazy { KoSyncClient(sessionManager, settingsStore, okHttpClient, json) }
+    val epubProgressRepository by lazy { EpubProgressRepository(database.readingProgressDao()) }
     private val progressSyncScheduler by lazy { WorkManagerProgressSyncScheduler(context.applicationContext) }
 
     val readingProgressRepository by lazy {

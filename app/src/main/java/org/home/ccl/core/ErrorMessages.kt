@@ -5,7 +5,7 @@ import org.home.ccl.R
 import retrofit2.HttpException
 
 fun Throwable.toUserMessage(): UiText = when (this) {
-    is LocalizedException -> UiText(messageRes)
+    is LocalizedException -> UiText(messageRes, args)
     is LocalizedInputException -> UiText(messageRes)
     is HttpException -> when (code()) {
         400 -> UiText(R.string.error_http_400)

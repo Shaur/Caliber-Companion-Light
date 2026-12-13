@@ -13,7 +13,7 @@ Verified client contract:
 
 The catalog collection uses `items`, `page`, `per_page`, and `total`. The detail response is a book object without an envelope. Relative URLs are resolved through `HttpUrl.resolve` so that reverse-proxy paths are preserved when the server returns a relative path.
 
-A PDF is accepted only when it has the `%PDF-` signature; an HTML login/error response is not saved as a book. The download is written to a temporary `.part` file in the destination directory and then renamed.
+A PDF is accepted only when it has the `%PDF-` signature. An EPUB must have a ZIP header and contain a `mimetype` entry whose value is `application/epub+zip`. HTML login/error responses and invalid archives are not saved as books. Downloads are written to temporary `.part` files in the destination directory and then renamed. Local files are scoped by account, book ID, and format extension.
 
 Verified KOSync contract:
 
@@ -27,6 +27,8 @@ Verified KOSync contract:
 - the document ID uses KOReader `util.partialMD5()` with 12 exponential 1 KiB samples;
 - the local position is saved to Room before attempting the network write, and WorkManager performs retries.
 
-Next contract slice: EPUB formats/download and reader.
+EPUB positions are local Readium Locator JSON records. Room uses `account_key + book_id + format` as its primary key; migration from schema 1 marks every existing record as PDF and preserves its page-based fields. EPUB records always have `pending_sync = 0`, do not schedule WorkManager, and are not sent to KOSync. Readium Locator/CFI values must not be interpreted as KOReader XPointers.
+
+Next contract slice: EPUB KOSync with a dedicated Readium Locator ↔ KOReader XPointer conversion layer.
 
 Contract tests and runtime checks must be repeated after updating the pinned CWNG image.

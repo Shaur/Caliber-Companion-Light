@@ -1,6 +1,7 @@
 package org.home.ccl.domain.repository
 
 import org.home.ccl.domain.model.BookDetails
+import org.home.ccl.domain.model.BookFormat
 import org.home.ccl.domain.model.CatalogPage
 import java.io.File
 
@@ -17,9 +18,9 @@ interface CatalogRepository {
 }
 
 interface BookFileRepository {
-    suspend fun downloadPdf(book: BookDetails): File
+    suspend fun download(book: BookDetails, format: BookFormat): File
 
-    suspend fun downloadedPdf(bookId: Int): File?
+    suspend fun downloaded(bookId: Int, format: BookFormat): File?
 
-    suspend fun deleteDownloadedPdf(bookId: Int)
+    suspend fun deleteDownloaded(bookId: Int, format: BookFormat)
 }

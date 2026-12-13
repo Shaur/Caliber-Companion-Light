@@ -19,6 +19,23 @@ data class PdfReaderSettings(
     val rightToLeft: Boolean = false,
 )
 
+data class EpubReaderSettings(
+    val continuousScroll: Boolean = false,
+    val fontSize: Double = 1.0,
+    val theme: EpubReaderTheme = EpubReaderTheme.LIGHT,
+)
+
+enum class EpubReaderTheme {
+    LIGHT,
+    DARK,
+    SEPIA,
+}
+
+enum class BookFormat(val extension: String) {
+    PDF("pdf"),
+    EPUB("epub"),
+}
+
 data class CatalogBook(
     val id: Int,
     val title: String,
@@ -74,5 +91,11 @@ data class BookDetails(
     val inProgress: Boolean,
 ) {
     val pdfFormat: BookFileFormat?
-        get() = formats.firstOrNull { it.format.equals("PDF", ignoreCase = true) }
+        get() = format(BookFormat.PDF)
+
+    val epubFormat: BookFileFormat?
+        get() = format(BookFormat.EPUB)
+
+    fun format(format: BookFormat): BookFileFormat? =
+        formats.firstOrNull { it.format.equals(format.name, ignoreCase = true) }
 }

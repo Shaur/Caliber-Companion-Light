@@ -22,6 +22,7 @@ import org.home.ccl.feature.auth.LoginScreen
 import org.home.ccl.feature.main.MainScreen
 import org.home.ccl.feature.reader.PdfReaderDestination
 import org.home.ccl.feature.reader.PdfReaderScreen
+import org.home.ccl.feature.reader.epub.EpubReaderActivity
 import org.home.ccl.ui.theme.CclTheme
 import org.home.ccl.ui.viewModelFactory
 
@@ -69,6 +70,9 @@ class MainActivity : ComponentActivity() {
                                 onLogout = authViewModel::logout,
                                 onOpenPdf = { book, file ->
                                     readerDestination = PdfReaderDestination(book.id, book.title, file)
+                                },
+                                onOpenEpub = { book, file ->
+                                    EpubReaderActivity.start(this, book.id, book.title, file)
                                 },
                             )
                             else -> RestoringScreen()

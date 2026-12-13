@@ -11,3 +11,10 @@ reference.
 
 Calibre-Web NextGen is a separate server-side project and is not distributed
 as part of this application.
+
+EPUB rendering uses the Readium Kotlin Toolkit:
+https://github.com/readium/kotlin-toolkit
+
+Readium Kotlin Toolkit is licensed under the BSD 3-Clause License.
+Copyright (c) 2017, Readium. The toolkit is consumed as published
+(org.readium.kotlin-toolkit artifacts) and is not modified by this project.

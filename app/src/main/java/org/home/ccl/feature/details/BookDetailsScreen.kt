@@ -31,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
 import org.home.ccl.domain.model.BookDetails
+import org.home.ccl.domain.model.BookFormat
 import org.home.ccl.R
 import org.home.ccl.core.asString
 import org.home.ccl.feature.catalog.BookCover
@@ -67,8 +69,11 @@ fun BookDetailsScreen(
     onBack: () -> Unit,
     onRetry: () -> Unit,
     onDownloadPdf: () -> Unit,
+    onDownloadEpub: () -> Unit,
     onDeletePdf: () -> Unit,
+    onDeleteEpub: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
+    onOpenEpub: (BookDetails, File) -> Unit,
     onClearMessages: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -137,8 +142,11 @@ fun BookDetailsScreen(
                     state = state,
                     bottomContentPadding = bottomContentPadding,
                     onDownloadPdf = onDownloadPdf,
+                    onDownloadEpub = onDownloadEpub,
                     onDeletePdf = onDeletePdf,
+                    onDeleteEpub = onDeleteEpub,
                     onOpenPdf = onOpenPdf,
+                    onOpenEpub = onOpenEpub,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             }
@@ -152,8 +160,11 @@ private fun BookDetailsContent(
     state: BookDetailsUiState,
     bottomContentPadding: Dp,
     onDownloadPdf: () -> Unit,
+    onDownloadEpub: () -> Unit,
     onDeletePdf: () -> Unit,
+    onDeleteEpub: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
+    onOpenEpub: (BookDetails, File) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
@@ -194,12 +205,13 @@ private fun BookDetailsContent(
             item {
                 DownloadSection(
                     book = book,
-                    downloadedPdf = state.downloadedPdf,
-                    isDownloading = state.isDownloading,
-                    isDeleting = state.isDeleting,
+                    state = state,
                     onDownloadPdf = onDownloadPdf,
+                    onDownloadEpub = onDownloadEpub,
                     onDeletePdf = onDeletePdf,
+                    onDeleteEpub = onDeleteEpub,
                     onOpenPdf = { file -> onOpenPdf(book, file) },
+                    onOpenEpub = { file -> onOpenEpub(book, file) },
                 )
             }
             if (book.rating != null && book.rating > 0) {
@@ -309,86 +321,125 @@ private fun BookHeading(book: BookDetails, modifier: Modifier = Modifier) {
 @Composable
 private fun DownloadSection(
     book: BookDetails,
-    downloadedPdf: File?,
-    isDownloading: Boolean,
-    isDeleting: Boolean,
+    state: BookDetailsUiState,
     onDownloadPdf: () -> Unit,
+    onDownloadEpub: () -> Unit,
     onDeletePdf: () -> Unit,
+    onDeleteEpub: () -> Unit,
     onOpenPdf: (File) -> Unit,
+    onOpenEpub: (File) -> Unit,
 ) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Text(stringResource(R.string.details_reading), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(12.dp))
-            val pdf = book.pdfFormat
-            when {
-                pdf != null -> {
-                    downloadedPdf?.let { file ->
-                        Button(
-                            onClick = { onOpenPdf(file) },
-                            modifier = Modifier.fillMaxWidth().testTag("readPdfButton"),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.details_read_pdf))
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    if (downloadedPdf == null) {
-                        FilledTonalButton(
-                            onClick = onDownloadPdf,
-                            enabled = !isDownloading && !isDeleting,
-                            modifier = Modifier.fillMaxWidth().testTag("downloadPdfButton"),
-                        ) {
-                            if (isDownloading) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Filled.Download, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.details_download_pdf))
-                            }
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = onDeletePdf,
-                            enabled = !isDownloading && !isDeleting,
-                            modifier = Modifier.fillMaxWidth().testTag("deletePdfButton"),
-                        ) {
-                            if (isDeleting) {
-                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                            } else {
-                                Icon(Icons.Filled.Delete, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.details_delete_file))
-                            }
-                        }
-                    }
-                    if (isDownloading) {
-                        Spacer(Modifier.height(12.dp))
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                    downloadedPdf?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.details_on_device, formatFileSize(it.length())),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+            val availableFormats = BookFormat.entries.filter { book.format(it) != null }
+            if (availableFormats.isEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.details_no_supported_format))
+            }
+            availableFormats.forEachIndexed { index, format ->
+                if (index > 0) {
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 16.dp))
+                } else {
+                    Spacer(Modifier.height(12.dp))
                 }
-
-                book.formats.any { it.format.equals("EPUB", ignoreCase = true) } -> {
-                    Text(
-                        stringResource(R.string.details_epub_unavailable),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-
-                else -> {
-                    Text(stringResource(R.string.details_no_supported_format))
-                }
+                BookFormatActions(
+                    format = format,
+                    state = state,
+                    onDownload = when (format) {
+                        BookFormat.PDF -> onDownloadPdf
+                        BookFormat.EPUB -> onDownloadEpub
+                    },
+                    onDelete = when (format) {
+                        BookFormat.PDF -> onDeletePdf
+                        BookFormat.EPUB -> onDeleteEpub
+                    },
+                    onOpen = when (format) {
+                        BookFormat.PDF -> onOpenPdf
+                        BookFormat.EPUB -> onOpenEpub
+                    },
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun BookFormatActions(
+    format: BookFormat,
+    state: BookDetailsUiState,
+    onDownload: () -> Unit,
+    onDelete: () -> Unit,
+    onOpen: (File) -> Unit,
+) {
+    val downloaded = when (format) {
+        BookFormat.PDF -> state.downloadedPdf
+        BookFormat.EPUB -> state.downloadedEpub
+    }
+    val isDownloading = state.downloadingFormat == format
+    val isDeleting = state.deletingFormat == format
+    val readLabelRes = when (format) {
+        BookFormat.PDF -> R.string.details_read_pdf
+        BookFormat.EPUB -> R.string.details_read_epub
+    }
+    val downloadLabelRes = when (format) {
+        BookFormat.PDF -> R.string.details_download_pdf
+        BookFormat.EPUB -> R.string.details_download_epub
+    }
+    val tagSuffix = when (format) {
+        BookFormat.PDF -> "Pdf"
+        BookFormat.EPUB -> "Epub"
+    }
+
+    if (downloaded != null) {
+        Button(
+            onClick = { onOpen(downloaded) },
+            modifier = Modifier.fillMaxWidth().testTag("read${tagSuffix}Button"),
+        ) {
+            Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(readLabelRes))
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onDelete,
+            enabled = !state.isBusy,
+            modifier = Modifier.fillMaxWidth().testTag("delete${tagSuffix}Button"),
+        ) {
+            if (isDeleting) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Delete, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.details_delete_file))
+            }
+        }
+    } else {
+        FilledTonalButton(
+            onClick = onDownload,
+            enabled = !state.isBusy,
+            modifier = Modifier.fillMaxWidth().testTag("download${tagSuffix}Button"),
+        ) {
+            if (isDownloading) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            } else {
+                Icon(Icons.Filled.Download, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(downloadLabelRes))
+            }
+        }
+    }
+    if (isDownloading) {
+        Spacer(Modifier.height(12.dp))
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
+    if (downloaded != null) {
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.details_on_device, formatFileSize(downloaded.length())),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

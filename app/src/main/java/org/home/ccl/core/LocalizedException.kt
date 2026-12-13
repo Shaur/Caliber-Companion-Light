@@ -5,6 +5,7 @@ import java.io.IOException
 
 open class LocalizedException(
     @StringRes val messageRes: Int,
+    val args: List<Any> = emptyList(),
 ) : IOException()
 
 class LocalizedInputException(

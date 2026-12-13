@@ -13,6 +13,7 @@ import org.home.ccl.R
 import org.home.ccl.core.UiText
 import org.home.ccl.core.toUserMessage
 import org.home.ccl.domain.model.BookDetails
+import org.home.ccl.domain.model.BookFormat
 import org.home.ccl.domain.repository.BookFileRepository
 import org.home.ccl.domain.repository.CatalogRepository
 
@@ -33,11 +34,13 @@ class BookDetailsViewModel(
         viewModelScope.launch {
             try {
                 val book = catalogRepository.getBook(bookId)
-                val downloaded = bookFileRepository.downloadedPdf(bookId)
+                val downloadedPdf = bookFileRepository.downloaded(bookId, BookFormat.PDF)
+                val downloadedEpub = bookFileRepository.downloaded(bookId, BookFormat.EPUB)
                 _state.update {
                     it.copy(
                         book = book,
-                        downloadedPdf = downloaded,
+                        downloadedPdf = downloadedPdf,
+                        downloadedEpub = downloadedEpub,
                         isLoading = false,
                     )
                 }
@@ -51,48 +54,62 @@ class BookDetailsViewModel(
         }
     }
 
-    fun downloadPdf() {
+    fun downloadPdf() = download(BookFormat.PDF)
+
+    fun downloadEpub() = download(BookFormat.EPUB)
+
+    private fun download(format: BookFormat) {
         val book = _state.value.book ?: return
-        if (_state.value.isDownloading || _state.value.isDeleting) return
+        if (_state.value.isBusy) return
         _state.update {
-            it.copy(isDownloading = true, downloadMessage = null, error = null)
+            it.copy(downloadingFormat = format, downloadMessage = null, error = null)
         }
         viewModelScope.launch {
             try {
-                val file = bookFileRepository.downloadPdf(book)
-                _state.update {
-                    it.copy(
-                        isDownloading = false,
-                        downloadedPdf = file,
-                        downloadMessage = UiText(R.string.details_pdf_downloaded),
+                val file = bookFileRepository.download(book, format)
+                _state.update { state ->
+                    val message = when (format) {
+                        BookFormat.PDF -> R.string.details_pdf_downloaded
+                        BookFormat.EPUB -> R.string.details_epub_downloaded
+                    }
+                    state.copy(
+                        downloadingFormat = null,
+                        downloadedPdf = if (format == BookFormat.PDF) file else state.downloadedPdf,
+                        downloadedEpub = if (format == BookFormat.EPUB) file else state.downloadedEpub,
+                        downloadMessage = UiText(message),
                     )
                 }
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 _state.update {
-                    it.copy(
-                        isDownloading = false,
-                        error = error.toUserMessage(),
-                    )
+                    it.copy(downloadingFormat = null, error = error.toUserMessage())
                 }
             }
         }
     }
 
-    fun deletePdf() {
-        if (_state.value.downloadedPdf == null) return
-        if (_state.value.isDownloading || _state.value.isDeleting) return
+    fun deletePdf() = delete(BookFormat.PDF)
+
+    fun deleteEpub() = delete(BookFormat.EPUB)
+
+    private fun delete(format: BookFormat) {
+        val downloaded = when (format) {
+            BookFormat.PDF -> _state.value.downloadedPdf
+            BookFormat.EPUB -> _state.value.downloadedEpub
+        }
+        if (downloaded == null || _state.value.isBusy) return
         _state.update {
-            it.copy(isDeleting = true, downloadMessage = null, error = null)
+            it.copy(deletingFormat = format, downloadMessage = null, error = null)
         }
         viewModelScope.launch {
             try {
-                bookFileRepository.deleteDownloadedPdf(bookId)
-                _state.update {
-                    it.copy(
-                        isDeleting = false,
-                        downloadedPdf = null,
+                bookFileRepository.deleteDownloaded(bookId, format)
+                _state.update { state ->
+                    state.copy(
+                        deletingFormat = null,
+                        downloadedPdf = if (format == BookFormat.PDF) null else state.downloadedPdf,
+                        downloadedEpub = if (format == BookFormat.EPUB) null else state.downloadedEpub,
                         downloadMessage = UiText(R.string.details_file_deleted),
                     )
                 }
@@ -100,10 +117,7 @@ class BookDetailsViewModel(
                 throw error
             } catch (error: Exception) {
                 _state.update {
-                    it.copy(
-                        isDeleting = false,
-                        error = error.toUserMessage(),
-                    )
+                    it.copy(deletingFormat = null, error = error.toUserMessage())
                 }
             }
         }
@@ -117,9 +131,13 @@ class BookDetailsViewModel(
 data class BookDetailsUiState(
     val book: BookDetails? = null,
     val downloadedPdf: File? = null,
+    val downloadedEpub: File? = null,
     val isLoading: Boolean = true,
-    val isDownloading: Boolean = false,
-    val isDeleting: Boolean = false,
+    val downloadingFormat: BookFormat? = null,
+    val deletingFormat: BookFormat? = null,
     val downloadMessage: UiText? = null,
     val error: UiText? = null,
-)
+) {
+    val isBusy: Boolean
+        get() = downloadingFormat != null || deletingFormat != null
+}
