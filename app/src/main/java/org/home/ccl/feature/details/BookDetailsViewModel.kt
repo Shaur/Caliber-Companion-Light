@@ -93,6 +93,31 @@ class BookDetailsViewModel(
 
     fun deleteEpub() = delete(BookFormat.EPUB)
 
+    fun markAsRead() {
+        val book = _state.value.book ?: return
+        if (_state.value.isBusy) return
+        _state.update { it.copy(isMarkingRead = true, downloadMessage = null, error = null) }
+        viewModelScope.launch {
+            try {
+                catalogRepository.setReadStatus(book.id, READ_STATUS_FINISHED)
+                val updated = catalogRepository.getBook(book.id)
+                _state.update { state ->
+                    state.copy(
+                        isMarkingRead = false,
+                        book = updated,
+                        downloadMessage = UiText(R.string.details_marked_read),
+                    )
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _state.update {
+                    it.copy(isMarkingRead = false, error = error.toUserMessage())
+                }
+            }
+        }
+    }
+
     private fun delete(format: BookFormat) {
         val downloaded = when (format) {
             BookFormat.PDF -> _state.value.downloadedPdf
@@ -126,6 +151,10 @@ class BookDetailsViewModel(
     fun clearMessages() = _state.update {
         it.copy(error = null, downloadMessage = null)
     }
+
+    private companion object {
+        const val READ_STATUS_FINISHED = "finished"
+    }
 }
 
 data class BookDetailsUiState(
@@ -137,7 +166,11 @@ data class BookDetailsUiState(
     val deletingFormat: BookFormat? = null,
     val downloadMessage: UiText? = null,
     val error: UiText? = null,
+    val isMarkingRead: Boolean = false,
 ) {
     val isBusy: Boolean
-        get() = downloadingFormat != null || deletingFormat != null
+        get() = downloadingFormat != null || deletingFormat != null || isMarkingRead
+
+    val canMarkAsRead: Boolean
+        get() = book != null && !book.readStatus.equals("finished", ignoreCase = true)
 }

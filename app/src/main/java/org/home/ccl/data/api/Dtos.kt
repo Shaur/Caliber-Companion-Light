@@ -94,3 +94,13 @@ data class BookDetailsDto(
     @SerialName("read_status") val readStatus: String = "unread",
     @SerialName("in_progress") val inProgress: Boolean = false,
 )
+
+@Serializable
+data class ReadStatusRequestDto(
+    val status: String,
+)
+
+@Serializable
+data class ReadStatusResponseDto(
+    val status: String,
+)

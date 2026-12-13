@@ -99,6 +99,9 @@
     <string name="details_download_pdf">Скачать PDF</string>
     <string name="details_read_epub">Читать EPUB</string>
     <string name="details_download_epub">Скачать EPUB</string>
+    <string name="details_mark_as_read">Отметить прочитанным</string>
+    <string name="details_marked_read">Книга отмечена прочитанной</string>
+    <string name="error_set_read_status">Не удалось обновить статус чтения</string>
     <string name="details_delete_file">Удалить файл</string>
     <string name="details_pdf_downloaded">PDF скачан</string>
     <string name="details_epub_downloaded">EPUB скачан</string>

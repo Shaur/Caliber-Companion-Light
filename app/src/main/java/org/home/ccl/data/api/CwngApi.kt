@@ -44,6 +44,13 @@ interface CwngApi {
         @retrofit2.http.Path("bookId") bookId: Int,
     ): BookDetailsDto
 
+    @POST("api/v1/books/{bookId}/read-status")
+    suspend fun setReadStatus(
+        @retrofit2.http.Path("bookId") bookId: Int,
+        @Header("X-CSRFToken") csrfToken: String,
+        @Body request: ReadStatusRequestDto,
+    ): Response<ReadStatusResponseDto>
+
     @Streaming
     @GET
     suspend fun download(@Url url: String): ResponseBody

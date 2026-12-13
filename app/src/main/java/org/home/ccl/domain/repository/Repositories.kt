@@ -15,6 +15,8 @@ interface CatalogRepository {
     ): CatalogPage
 
     suspend fun getBook(bookId: Int): BookDetails
+
+    suspend fun setReadStatus(bookId: Int, status: String)
 }
 
 interface BookFileRepository {

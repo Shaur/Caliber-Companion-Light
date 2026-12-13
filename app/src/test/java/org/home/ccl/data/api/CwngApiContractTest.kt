@@ -2,6 +2,8 @@ package org.home.ccl.data.api
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import mockwebserver3.MockResponse
@@ -115,5 +117,25 @@ class CwngApiContractTest {
         assertEquals(5_242_880L, result.formats.single().sizeBytes)
         assertEquals("/download/2/pdf/book", result.formats.single().downloadUrl)
         assertEquals("/api/v1/books/2", server.takeRequest().target)
+    }
+
+    @Test
+    fun `read status posts csrf header and status body`() = runBlocking {
+        server.enqueue(MockResponse(body = """{"status":"finished"}"""))
+
+        val response = api.setReadStatus(
+            bookId = 7,
+            csrfToken = "csrf-token-1",
+            request = ReadStatusRequestDto("finished"),
+        )
+
+        assertTrue(response.isSuccessful)
+        assertEquals("finished", response.body()?.status)
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/books/7/read-status", request.target)
+        assertEquals("csrf-token-1", request.headers["X-CSRFToken"])
+        val sent = Json { ignoreUnknownKeys = true }.parseToJsonElement(request.body!!.utf8()).jsonObject
+        assertEquals("finished", sent.getValue("status").jsonPrimitive.content)
     }
 }

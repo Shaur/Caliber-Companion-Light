@@ -312,6 +312,7 @@ private fun BookDetailsHost(
         onDeleteEpub = detailsViewModel::deleteEpub,
         onOpenPdf = onOpenPdf,
         onOpenEpub = onOpenEpub,
+        onMarkAsRead = detailsViewModel::markAsRead,
         onClearMessages = detailsViewModel::clearMessages,
     )
 }

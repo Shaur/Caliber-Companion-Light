@@ -2,11 +2,14 @@ package org.home.ccl.data.repository
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.home.ccl.R
+import org.home.ccl.core.LocalizedException
 import org.home.ccl.core.network.ServerUrl
 import org.home.ccl.data.api.BookDetailsDto
 import org.home.ccl.data.api.CatalogBookDto
 import org.home.ccl.data.api.LanguageDto
 import org.home.ccl.data.api.NamedEntityDto
+import org.home.ccl.data.api.ReadStatusRequestDto
 import org.home.ccl.data.auth.SessionManager
 import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.model.BookFileFormat
@@ -20,6 +23,15 @@ import org.jsoup.Jsoup
 class CatalogRepositoryImpl(
     private val sessionManager: SessionManager,
 ) : CatalogRepository {
+    override suspend fun setReadStatus(bookId: Int, status: String) {
+        sessionManager.withSession { api, _ ->
+            val csrf = api.getCsrf().csrfToken
+            val response = api.setReadStatus(bookId, csrf, ReadStatusRequestDto(status))
+            if (!response.isSuccessful) {
+                throw LocalizedException(R.string.error_set_read_status)
+            }
+        }
+    }
     override suspend fun getBooks(
         page: Int,
         perPage: Int,

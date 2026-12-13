@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Refresh
@@ -74,6 +75,7 @@ fun BookDetailsScreen(
     onDeleteEpub: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
     onOpenEpub: (BookDetails, File) -> Unit,
+    onMarkAsRead: () -> Unit,
     onClearMessages: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -147,6 +149,7 @@ fun BookDetailsScreen(
                     onDeleteEpub = onDeleteEpub,
                     onOpenPdf = onOpenPdf,
                     onOpenEpub = onOpenEpub,
+                    onMarkAsRead = onMarkAsRead,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             }
@@ -165,6 +168,7 @@ private fun BookDetailsContent(
     onDeleteEpub: () -> Unit,
     onOpenPdf: (BookDetails, File) -> Unit,
     onOpenEpub: (BookDetails, File) -> Unit,
+    onMarkAsRead: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(modifier) {
@@ -212,6 +216,7 @@ private fun BookDetailsContent(
                     onDeleteEpub = onDeleteEpub,
                     onOpenPdf = { file -> onOpenPdf(book, file) },
                     onOpenEpub = { file -> onOpenEpub(book, file) },
+                    onMarkAsRead = onMarkAsRead,
                 )
             }
             if (book.rating != null && book.rating > 0) {
@@ -328,6 +333,7 @@ private fun DownloadSection(
     onDeleteEpub: () -> Unit,
     onOpenPdf: (File) -> Unit,
     onOpenEpub: (File) -> Unit,
+    onMarkAsRead: () -> Unit,
 ) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -359,6 +365,22 @@ private fun DownloadSection(
                         BookFormat.EPUB -> onOpenEpub
                     },
                 )
+            }
+            if (state.canMarkAsRead) {
+                Spacer(Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = onMarkAsRead,
+                    enabled = !state.isBusy,
+                    modifier = Modifier.fillMaxWidth().testTag("markAsReadButton"),
+                ) {
+                    if (state.isMarkingRead) {
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    } else {
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.details_mark_as_read))
+                    }
+                }
             }
         }
     }
