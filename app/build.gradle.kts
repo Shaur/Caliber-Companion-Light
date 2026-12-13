@@ -15,8 +15,8 @@ android {
         applicationId = "org.home.ccl"
         minSdk = 28
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = (findProperty("appVersionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("appVersionName") as String?) ?: "0.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -28,6 +28,17 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            // Release builds are signed in CI when the KEYSTORE_FILE environment
+            // variables are provided (see .github/workflows/release.yml). Local
+            // release builds stay unsigned for size checks only.
+            System.getenv("KEYSTORE_FILE")?.let(::file)?.takeIf { it.isFile }?.let { keystoreFile ->
+                signingConfig = signingConfigs.create("ciRelease") {
+                    storeFile = keystoreFile
+                    storePassword = System.getenv("KEYSTORE_PASSWORD")
+                    keyAlias = System.getenv("KEY_ALIAS") ?: "androiddebugkey"
+                    keyPassword = System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+                }
+            }
         }
     }
 

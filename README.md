@@ -38,6 +38,14 @@ Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
+## Releases and CI
+
+GitHub Actions builds a release APK on every `v*` tag push and on manual `workflow_dispatch` (see `.github/workflows/release.yml`). The job runs unit tests and lint, builds `assembleRelease`, renames the APK to `CaliberCompanionLight-<version>.apk`, uploads it as a build artifact, and attaches it to a GitHub Release for tags.
+
+The release version is stamped from the tag (`v1.2.3` → `versionName 1.2.3`); `versionCode` comes from `gradle.properties` (`appVersionName` / `appVersionCode`).
+
+Signing is optional: set the repository secrets `RELEASE_KEYSTORE_B64`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD` to sign releases with a stable key. Without the secrets, the APK is signed with a temporary CI-generated key, which cannot upgrade a previously installed build without uninstalling it first.
+
 Install on a connected emulator:
 
 ```bash
