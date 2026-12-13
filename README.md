@@ -11,6 +11,7 @@ A native Android client for **Calibre-Web NextGen (CWNG)**. The catalog is inspi
 - grid/list layouts with an adaptive column count;
 - NavigationBar on compact screens and NavigationRail on wide screens;
 - two-pane catalog/details layout on an unfolded Fold;
+- CWNG shelves as a dedicated tab with the same grid/list cards, paging, and details flow;
 - book details and streaming PDF/EPUB downloads with format validation;
 - PDF reader: paged/continuous modes, LTR/RTL, per-page cropping, and table of contents;
 - PDF reading position in Room and integrated KOSync synchronization;

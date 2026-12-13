@@ -17,12 +17,36 @@ import org.home.ccl.domain.model.CatalogBook
 import org.home.ccl.domain.model.CatalogPage
 import org.home.ccl.domain.model.Language
 import org.home.ccl.domain.model.NamedEntity
+import org.home.ccl.domain.model.Shelf
 import org.home.ccl.domain.repository.CatalogRepository
 import org.jsoup.Jsoup
 
 class CatalogRepositoryImpl(
     private val sessionManager: SessionManager,
 ) : CatalogRepository {
+    override suspend fun getShelves(): List<Shelf> =
+        sessionManager.withSession { api, _ ->
+            api.getShelves().items.map { shelf ->
+                Shelf(id = shelf.id, name = shelf.name, bookCount = shelf.count)
+            }
+        }
+
+    override suspend fun getShelfBooks(shelfId: Int, page: Int, perPage: Int): CatalogPage =
+        sessionManager.withSession { api, serverUrl ->
+            val shelf = api.getShelf(
+                shelfId = shelfId,
+                page = page,
+                perPage = perPage,
+                sort = SHELF_SORT_STORED,
+            )
+            CatalogPage(
+                items = shelf.items.map { it.toDomain(serverUrl) },
+                page = shelf.page,
+                perPage = shelf.perPage,
+                total = shelf.total,
+            )
+        }
+
     override suspend fun setReadStatus(bookId: Int, status: String) {
         sessionManager.withSession { api, _ ->
             val csrf = api.getCsrf().csrfToken
@@ -106,3 +130,5 @@ private fun BookDetailsDto.toDomain(serverUrl: String) = BookDetails(
 private fun NamedEntityDto.toDomain() = NamedEntity(id = id, name = name)
 
 private fun LanguageDto.toDomain() = Language(code = id, name = name)
+
+private const val SHELF_SORT_STORED = "stored"

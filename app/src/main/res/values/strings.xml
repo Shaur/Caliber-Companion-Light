@@ -54,6 +54,7 @@
 
     <!-- Main navigation and profile -->
     <string name="main_library">Library</string>
+    <string name="main_shelves">Shelves</string>
     <string name="main_discover">Discover</string>
     <string name="main_profile">Profile</string>
     <string name="main_select_book">Select a book in the catalog</string>
@@ -150,4 +151,8 @@
     <string name="reader_theme_dark">Dark</string>
     <string name="reader_theme_sepia">Sepia</string>
     <string name="reader_progress_percent">%1$d%%</string>
+    <string name="shelves_loading">Loading shelves…</string>
+    <string name="shelves_empty">No shelves yet</string>
+    <string name="shelf_empty">This shelf has no books</string>
+    <string name="shelf_select_book">Select a book from the shelf</string>
 </resources>

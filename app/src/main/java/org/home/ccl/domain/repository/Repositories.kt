@@ -3,6 +3,7 @@ package org.home.ccl.domain.repository
 import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.model.BookFormat
 import org.home.ccl.domain.model.CatalogPage
+import org.home.ccl.domain.model.Shelf
 import java.io.File
 
 interface CatalogRepository {
@@ -15,6 +16,10 @@ interface CatalogRepository {
     ): CatalogPage
 
     suspend fun getBook(bookId: Int): BookDetails
+
+    suspend fun getShelves(): List<Shelf>
+
+    suspend fun getShelfBooks(shelfId: Int, page: Int, perPage: Int): CatalogPage
 
     suspend fun setReadStatus(bookId: Int, status: String)
 }

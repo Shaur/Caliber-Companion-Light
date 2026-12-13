@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmarks
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -67,6 +68,7 @@ import org.home.ccl.feature.catalog.CatalogScreen
 import org.home.ccl.feature.catalog.CatalogViewModel
 import org.home.ccl.feature.details.BookDetailsScreen
 import org.home.ccl.feature.details.BookDetailsViewModel
+import org.home.ccl.feature.shelves.ShelvesScreen
 import org.home.ccl.ui.viewModelFactory
 
 @Composable
@@ -80,6 +82,7 @@ fun MainScreen(
 ) {
     var currentTabName by rememberSaveable { mutableStateOf(MainTab.LIBRARY.name) }
     val currentTab = MainTab.valueOf(currentTabName)
+    val container = (LocalContext.current.applicationContext as CclApplication).container
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val expanded = maxWidth >= EXPANDED_WIDTH
@@ -121,6 +124,12 @@ fun MainScreen(
                             isLoggingOut = isLoggingOut,
                             onLogout = onLogout,
                             bottomContentPadding = bottomContentPadding,
+                        )
+                        MainTab.SHELVES -> ShelvesScreen(
+                            container = container,
+                            bottomContentPadding = bottomContentPadding,
+                            onOpenPdf = onOpenPdf,
+                            onOpenEpub = onOpenEpub,
                         )
                     }
                     if (!expanded) {
@@ -282,7 +291,7 @@ private fun CollectionAdaptiveScreen(
 }
 
 @Composable
-private fun BookDetailsHost(
+internal fun BookDetailsHost(
     bookId: Int,
     container: AppContainer,
     bottomContentPadding: Dp,
@@ -428,6 +437,7 @@ private fun ProfileScreen(
 
 private enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
     LIBRARY(R.string.main_library, Icons.AutoMirrored.Filled.LibraryBooks),
+    SHELVES(R.string.main_shelves, Icons.Filled.Bookmarks),
     DISCOVER(R.string.main_discover, Icons.Filled.Explore),
     PROFILE(R.string.main_profile, Icons.Filled.Person),
 }

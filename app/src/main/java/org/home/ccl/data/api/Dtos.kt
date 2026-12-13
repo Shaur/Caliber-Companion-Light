@@ -43,6 +43,32 @@ data class CatalogResponseDto(
 )
 
 @Serializable
+data class ShelvesResponseDto(
+    val items: List<ShelfDto> = emptyList(),
+)
+
+@Serializable
+data class ShelfDto(
+    val id: Int,
+    val name: String,
+    @SerialName("is_public") val isPublic: Boolean = false,
+    @SerialName("is_owner") val isOwner: Boolean = false,
+    @SerialName("kobo_sync") val koboSync: Boolean = false,
+    val count: Int = 0,
+)
+
+@Serializable
+data class ShelfDetailDto(
+    val id: Int,
+    val name: String,
+    val count: Int = 0,
+    val items: List<CatalogBookDto> = emptyList(),
+    val page: Int = 1,
+    @SerialName("per_page") val perPage: Int = 30,
+    val total: Int = 0,
+)
+
+@Serializable
 data class CatalogBookDto(
     val id: Int,
     val title: String,

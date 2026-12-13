@@ -234,13 +234,32 @@ private fun CatalogGrid(
     onBookClick: (Int) -> Unit,
     onLoadNext: () -> Unit,
 ) {
+    BookCardGrid(
+        items = state.items,
+        selectedBookId = selectedBookId,
+        bottomContentPadding = bottomContentPadding,
+        isLoadingMore = state.isLoadingMore,
+        onBookClick = onBookClick,
+        onLoadNext = onLoadNext,
+    )
+}
+
+@Composable
+internal fun BookCardGrid(
+    items: List<CatalogBook>,
+    selectedBookId: Int?,
+    bottomContentPadding: Dp,
+    isLoadingMore: Boolean,
+    onBookClick: (Int) -> Unit,
+    onLoadNext: () -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = (maxWidth / 170.dp).toInt().coerceIn(2, 5)
         val gridState = rememberLazyGridState()
-        LaunchedEffect(gridState, state.items.size) {
+        LaunchedEffect(gridState, items.size) {
             snapshotFlow { gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
                 .collect { index ->
-                    if (index >= state.items.lastIndex - LOAD_AHEAD_ITEMS) onLoadNext()
+                    if (index >= items.lastIndex - LOAD_AHEAD_ITEMS) onLoadNext()
                 }
         }
         LazyVerticalGrid(
@@ -256,14 +275,14 @@ private fun CatalogGrid(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            items(state.items, key = { it.id }) { book ->
+            items(items, key = { it.id }) { book ->
                 BookGridCard(
                     book = book,
                     selected = book.id == selectedBookId,
                     onClick = { onBookClick(book.id) },
                 )
             }
-            if (state.isLoadingMore) {
+            if (isLoadingMore) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
@@ -282,11 +301,30 @@ private fun CatalogList(
     onBookClick: (Int) -> Unit,
     onLoadNext: () -> Unit,
 ) {
+    BookCardList(
+        items = state.items,
+        selectedBookId = selectedBookId,
+        bottomContentPadding = bottomContentPadding,
+        isLoadingMore = state.isLoadingMore,
+        onBookClick = onBookClick,
+        onLoadNext = onLoadNext,
+    )
+}
+
+@Composable
+internal fun BookCardList(
+    items: List<CatalogBook>,
+    selectedBookId: Int?,
+    bottomContentPadding: Dp,
+    isLoadingMore: Boolean,
+    onBookClick: (Int) -> Unit,
+    onLoadNext: () -> Unit,
+) {
     val listState = rememberLazyListState()
-    LaunchedEffect(listState, state.items.size) {
+    LaunchedEffect(listState, items.size) {
         snapshotFlow { listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }
             .collect { index ->
-                if (index >= state.items.lastIndex - LOAD_AHEAD_ITEMS) onLoadNext()
+                if (index >= items.lastIndex - LOAD_AHEAD_ITEMS) onLoadNext()
             }
     }
     LazyColumn(
@@ -300,14 +338,14 @@ private fun CatalogList(
         ),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        items(state.items, key = { it.id }) { book ->
+        items(items, key = { it.id }) { book ->
             BookListCard(
                 book = book,
                 selected = book.id == selectedBookId,
                 onClick = { onBookClick(book.id) },
             )
         }
-        if (state.isLoadingMore) {
+        if (isLoadingMore) {
             item {
                 Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()

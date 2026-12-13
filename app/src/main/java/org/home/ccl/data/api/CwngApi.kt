@@ -39,6 +39,17 @@ interface CwngApi {
         @Query("series") series: Int? = null,
     ): CatalogResponseDto
 
+    @GET("api/v1/shelves")
+    suspend fun getShelves(): ShelvesResponseDto
+
+    @GET("api/v1/shelves/{shelfId}")
+    suspend fun getShelf(
+        @retrofit2.http.Path("shelfId") shelfId: Int,
+        @Query("page") page: Int,
+        @Query("per_page") perPage: Int,
+        @Query("sort") sort: String,
+    ): ShelfDetailDto
+
     @GET("api/v1/books/{bookId}")
     suspend fun getBook(
         @retrofit2.http.Path("bookId") bookId: Int,

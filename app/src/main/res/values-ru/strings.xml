@@ -54,6 +54,7 @@
 
     <!-- Main navigation and profile -->
     <string name="main_library">Библиотека</string>
+    <string name="main_shelves">Полки</string>
     <string name="main_discover">Discover</string>
     <string name="main_profile">Профиль</string>
     <string name="main_select_book">Выберите книгу в каталоге</string>
@@ -150,4 +151,8 @@
     <string name="reader_theme_dark">Тёмная</string>
     <string name="reader_theme_sepia">Сепия</string>
     <string name="reader_progress_percent">%1$d%%</string>
+    <string name="shelves_loading">Загружаем полки…</string>
+    <string name="shelves_empty">Полок пока нет</string>
+    <string name="shelf_empty">В этой полке нет книг</string>
+    <string name="shelf_select_book">Выберите книгу из полки</string>
 </resources>

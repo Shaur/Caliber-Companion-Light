@@ -36,6 +36,12 @@ enum class BookFormat(val extension: String) {
     EPUB("epub"),
 }
 
+data class Shelf(
+    val id: Int,
+    val name: String,
+    val bookCount: Int,
+)
+
 data class CatalogBook(
     val id: Int,
     val title: String,

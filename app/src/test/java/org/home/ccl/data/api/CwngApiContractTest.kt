@@ -138,4 +138,51 @@ class CwngApiContractTest {
         val sent = Json { ignoreUnknownKeys = true }.parseToJsonElement(request.body!!.utf8()).jsonObject
         assertEquals("finished", sent.getValue("status").jsonPrimitive.content)
     }
+
+    @Test
+    fun `shelves parse list and paged shelf detail`() = runBlocking {
+        server.enqueue(
+            MockResponse(
+                body = """{
+                    "items":[
+                        {"id":3,"name":"To read","is_public":false,"is_owner":true,"kobo_sync":true,"count":5},
+                        {"id":9,"name":"Favorites","count":0,"is_shaped_future_field":"ignored"}
+                    ]
+                }""",
+            ),
+        )
+        server.enqueue(
+            MockResponse(
+                body = """{
+                    "id":3,"name":"To read","count":2,
+                    "items":[
+                        {"id":7,"title":"PDF Book","authors":["A Author"],"series":null,
+                         "series_id":null,"series_index":null,"cover_url":"/cover/7",
+                         "formats":["PDF"],"read_status":"in_progress","in_progress":true},
+                        {"id":10,"title":"EPUB Book","authors":["B Author","C Author"],"series":"Saga",
+                         "series_id":4,"series_index":1.0,"cover_url":"/cover/10",
+                         "formats":["EPUB"],"read_status":"unread","in_progress":false}
+                    ],
+                    "page":2,"per_page":30,"total":32,"can_edit":true
+                }""",
+            ),
+        )
+
+        val shelves = api.getShelves()
+        assertEquals(2, shelves.items.size)
+        assertEquals("To read", shelves.items.first().name)
+        assertEquals(5, shelves.items.first().count)
+
+        val shelf = api.getShelf(shelfId = 3, page = 2, perPage = 30, sort = "stored")
+        assertEquals(2, shelf.items.size)
+        assertEquals("PDF Book", shelf.items.first().title)
+        assertEquals(32, shelf.total)
+        assertEquals(30, shelf.perPage)
+
+        assertEquals("/api/v1/shelves", server.takeRequest().target)
+        assertEquals(
+            "/api/v1/shelves/3?page=2&per_page=30&sort=stored",
+            server.takeRequest().target,
+        )
+    }
 }
