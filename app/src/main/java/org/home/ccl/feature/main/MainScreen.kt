@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmarks
-import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -63,7 +62,6 @@ import org.home.ccl.CclApplication
 import org.home.ccl.R
 import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.model.UserProfile
-import org.home.ccl.feature.catalog.CatalogMode
 import org.home.ccl.feature.catalog.CatalogScreen
 import org.home.ccl.feature.catalog.CatalogViewModel
 import org.home.ccl.feature.details.BookDetailsScreen
@@ -105,14 +103,6 @@ fun MainScreen(
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     when (currentTab) {
                         MainTab.LIBRARY -> CollectionAdaptiveScreen(
-                            mode = CatalogMode.LIBRARY,
-                            expanded = expanded,
-                            bottomContentPadding = bottomContentPadding,
-                            onOpenPdf = onOpenPdf,
-                            onOpenEpub = onOpenEpub,
-                        )
-                        MainTab.DISCOVER -> CollectionAdaptiveScreen(
-                            mode = CatalogMode.DISCOVER,
                             expanded = expanded,
                             bottomContentPadding = bottomContentPadding,
                             onOpenPdf = onOpenPdf,
@@ -217,7 +207,6 @@ private fun MainNavigationRail(
 
 @Composable
 private fun CollectionAdaptiveScreen(
-    mode: CatalogMode,
     expanded: Boolean,
     bottomContentPadding: Dp,
     onOpenPdf: (BookDetails, File) -> Unit,
@@ -226,17 +215,16 @@ private fun CollectionAdaptiveScreen(
     val app = LocalContext.current.applicationContext as CclApplication
     val container = app.container
     val catalogViewModel: CatalogViewModel = viewModel(
-        key = "catalog-${mode.name}",
+        key = "catalog",
         factory = viewModelFactory {
             CatalogViewModel(
-                mode = mode,
                 catalogRepository = container.catalogRepository,
                 settingsStore = container.settingsStore,
             )
         },
     )
     val state by catalogViewModel.state.collectAsStateWithLifecycle()
-    var selectedBookId by rememberSaveable(mode) { mutableStateOf<Int?>(null) }
+    var selectedBookId by rememberSaveable { mutableStateOf<Int?>(null) }
 
     BackHandler(enabled = !expanded && selectedBookId != null) {
         selectedBookId = null
@@ -251,6 +239,7 @@ private fun CollectionAdaptiveScreen(
             onQueryChange = catalogViewModel::updateQuery,
             onClearQuery = catalogViewModel::clearQuery,
             onSortSelected = catalogViewModel::selectSort,
+            onFilterSelected = catalogViewModel::selectFilter,
             onToggleLayout = catalogViewModel::toggleLayout,
             onRefresh = catalogViewModel::refresh,
             onLoadNext = catalogViewModel::loadNext,
@@ -438,7 +427,6 @@ private fun ProfileScreen(
 private enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
     LIBRARY(R.string.main_library, Icons.AutoMirrored.Filled.LibraryBooks),
     SHELVES(R.string.main_shelves, Icons.Filled.Bookmarks),
-    DISCOVER(R.string.main_discover, Icons.Filled.Explore),
     PROFILE(R.string.main_profile, Icons.Filled.Person),
 }
 

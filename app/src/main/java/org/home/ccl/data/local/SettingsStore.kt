@@ -23,6 +23,7 @@ class SettingsStore(
     private val serverUrlKey = stringPreferencesKey("server_url")
     private val usernameKey = stringPreferencesKey("username")
     private val catalogListModeKey = booleanPreferencesKey("catalog_list_mode")
+    private val catalogReadFilterKey = stringPreferencesKey("catalog_read_filter")
     private val pdfAutoCropKey = booleanPreferencesKey("pdf_auto_crop")
     private val pdfContinuousKey = booleanPreferencesKey("pdf_continuous_scroll")
     private val pdfRightToLeftKey = booleanPreferencesKey("pdf_right_to_left")
@@ -40,6 +41,14 @@ class SettingsStore(
 
     val catalogListModeFlow: Flow<Boolean> = context.settingsDataStore.data.map { prefs ->
         prefs[catalogListModeKey] ?: false
+    }
+
+    /** Stored library read-status filter; a plain string keeps data free of UI enums. */
+    suspend fun catalogReadFilter(): String =
+        context.settingsDataStore.data.first()[catalogReadFilterKey] ?: "all"
+
+    suspend fun setCatalogReadFilter(value: String) {
+        context.settingsDataStore.edit { prefs -> prefs[catalogReadFilterKey] = value }
     }
 
     val pdfReaderSettingsFlow: Flow<PdfReaderSettings> = context.settingsDataStore.data.map { prefs ->

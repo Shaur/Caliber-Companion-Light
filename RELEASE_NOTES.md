@@ -1,9 +1,9 @@
-# Caliber Companion Light 1.2.0
+# Caliber Companion Light 1.3.0
 
-## Unified reader interface
+## Library read-status filters
 
-- The PDF and EPUB readers now share one fullscreen chrome: system bars are hidden in both, and a tap on the content toggles the controls.
-- Both readers use the same top bar — back navigation, title with an optional chapter subtitle, the KOSync status, and table-of-contents/settings actions — and the same bottom bar with reading progress, the sync status, and the position label (PDF shows `33 / 55` pages, EPUB shows a percentage).
-- PDF page-turn buttons were removed; pages are turned with swipes and the table of contents, matching the EPUB navigation model. PDF settings moved into a bottom sheet like the EPUB ones.
+- The Library tab gains server-side filter chips: All / Reading now / Unread / Finished (`GET /api/v1/books?filter=in_progress|unread|read`). The selection persists across app restarts.
+- The Discover tab is removed. Its unique value (a random unread sample) is covered by the Unread filter; the random-roulette view remains available in the CWNG web interface, where its source (whole library / shelf / smart shelf) is configurable. Search and sorting were ignored by the server in that mode anyway.
+- Navigation is now Library / Shelves / Profile.
 
-**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.1.0...v1.2.0
+**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.2.0...v1.3.0

@@ -12,7 +12,7 @@ interface CatalogRepository {
         perPage: Int,
         sort: String,
         search: String?,
-        discover: Boolean,
+        readFilter: String?,
     ): CatalogPage
 
     suspend fun getBook(bookId: Int): BookDetails

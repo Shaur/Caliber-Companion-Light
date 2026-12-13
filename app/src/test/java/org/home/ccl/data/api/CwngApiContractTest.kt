@@ -91,6 +91,26 @@ class CwngApiContractTest {
     }
 
     @Test
+    fun `books pass the read status filter as a query parameter`() = runBlocking {
+        server.enqueue(
+            MockResponse(
+                body = """{
+                    "items":[],"page":1,"per_page":30,"total":0,"sort":"new",
+                    "custom_column_definitions":[]
+                }""",
+            ),
+        )
+
+        val result = api.getBooks(1, 30, "new", search = null, filter = "unread")
+
+        assertEquals(0, result.total)
+        assertEquals(
+            "/api/v1/books?page=1&per_page=30&sort=new&filter=unread",
+            server.takeRequest().target,
+        )
+    }
+
+    @Test
     fun `details parse formats and nullable description`() = runBlocking {
         server.enqueue(
             MockResponse(

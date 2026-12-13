@@ -19,11 +19,10 @@ import org.home.ccl.domain.model.CatalogBook
 import org.home.ccl.domain.repository.CatalogRepository
 
 class CatalogViewModel(
-    private val mode: CatalogMode,
     private val catalogRepository: CatalogRepository,
     private val settingsStore: SettingsStore,
 ) : ViewModel() {
-    private val _state = MutableStateFlow(CatalogUiState(mode = mode))
+    private val _state = MutableStateFlow(CatalogUiState())
     val state: StateFlow<CatalogUiState> = _state.asStateFlow()
 
     private var requestJob: Job? = null
@@ -36,7 +35,12 @@ class CatalogViewModel(
                 _state.update { it.copy(listMode = listMode) }
             }
         }
-        refresh()
+        viewModelScope.launch {
+            _state.update {
+                it.copy(filter = CatalogFilter.fromStoredValue(settingsStore.catalogReadFilter()))
+            }
+            refresh()
+        }
     }
 
     fun refresh() {
@@ -59,7 +63,7 @@ class CatalogViewModel(
                     perPage = PAGE_SIZE,
                     sort = snapshot.sort.apiValue,
                     search = snapshot.query,
-                    discover = mode == CatalogMode.DISCOVER,
+                    readFilter = snapshot.filter.apiValue,
                 )
                 if (requestGeneration != generation) return@launch
                 _state.update {
@@ -67,7 +71,7 @@ class CatalogViewModel(
                         items = result.items,
                         page = result.page,
                         total = result.total,
-                        endReached = mode == CatalogMode.DISCOVER || result.items.size >= result.total,
+                        endReached = result.items.size >= result.total,
                         isLoading = false,
                         isRefreshing = false,
                     )
@@ -89,7 +93,7 @@ class CatalogViewModel(
 
     fun loadNext() {
         val current = _state.value
-        if (mode == CatalogMode.DISCOVER || current.endReached || current.isLoading ||
+        if (current.endReached || current.isLoading ||
             current.isRefreshing || current.isLoadingMore
         ) {
             return
@@ -103,7 +107,7 @@ class CatalogViewModel(
                     perPage = PAGE_SIZE,
                     sort = current.sort.apiValue,
                     search = current.query,
-                    discover = false,
+                    readFilter = current.filter.apiValue,
                 )
                 if (requestGeneration != generation) return@launch
                 _state.update { state ->
@@ -148,6 +152,13 @@ class CatalogViewModel(
         refresh()
     }
 
+    fun selectFilter(filter: CatalogFilter) {
+        if (_state.value.filter == filter) return
+        _state.update { it.copy(filter = filter) }
+        viewModelScope.launch { settingsStore.setCatalogReadFilter(filter.storedValue) }
+        refresh()
+    }
+
     fun toggleLayout() {
         val enabled = !_state.value.listMode
         _state.update { it.copy(listMode = enabled) }
@@ -163,10 +174,10 @@ class CatalogViewModel(
 }
 
 data class CatalogUiState(
-    val mode: CatalogMode,
     val items: List<CatalogBook> = emptyList(),
     val query: String = "",
     val sort: CatalogSort = CatalogSort.NEWEST,
+    val filter: CatalogFilter = CatalogFilter.ALL,
     val page: Int = 0,
     val total: Int = 0,
     val listMode: Boolean = false,
@@ -177,13 +188,29 @@ data class CatalogUiState(
     val error: UiText? = null,
 )
 
-enum class CatalogMode {
-    LIBRARY,
-    DISCOVER,
-}
-
 enum class CatalogSort(val apiValue: String, @StringRes val labelRes: Int) {
     NEWEST("new", R.string.catalog_sort_newest),
     TITLE("abc", R.string.catalog_sort_title),
     AUTHOR("authaz", R.string.catalog_sort_author),
+}
+
+/**
+ * Server-side read-status filter for the library list
+ * (`GET /api/v1/books?filter=...`). ALL sends no filter parameter.
+ */
+enum class CatalogFilter(
+    val storedValue: String,
+    val apiValue: String?,
+    @StringRes val labelRes: Int,
+) {
+    ALL("all", null, R.string.catalog_filter_all),
+    READING("in_progress", "in_progress", R.string.catalog_filter_reading),
+    UNREAD("unread", "unread", R.string.catalog_filter_unread),
+    FINISHED("read", "read", R.string.catalog_filter_finished),
+    ;
+
+    companion object {
+        fun fromStoredValue(value: String?): CatalogFilter =
+            entries.firstOrNull { it.storedValue == value } ?: ALL
+    }
 }

@@ -1,6 +1,8 @@
 package org.home.ccl.feature.catalog
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -83,12 +86,13 @@ fun CatalogScreen(
     onQueryChange: (String) -> Unit,
     onClearQuery: () -> Unit,
     onSortSelected: (CatalogSort) -> Unit,
+    onFilterSelected: (CatalogFilter) -> Unit,
     onToggleLayout: () -> Unit,
     onRefresh: () -> Unit,
     onLoadNext: () -> Unit,
     onClearError: () -> Unit,
 ) {
-    var searchActive by rememberSaveable(state.mode) { mutableStateOf(false) }
+    var searchActive by rememberSaveable { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val errorMessage = state.error?.asString()
@@ -122,7 +126,7 @@ fun CatalogScreen(
                         )
                     } else {
                         Text(
-                            stringResource(if (state.mode == CatalogMode.LIBRARY) R.string.main_library else R.string.main_discover),
+                            stringResource(R.string.main_library),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -137,40 +141,38 @@ fun CatalogScreen(
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.catalog_search_close))
                         }
                     } else {
-                        if (state.mode == CatalogMode.LIBRARY) {
-                            IconButton(onClick = onToggleLayout) {
+                        IconButton(onClick = onToggleLayout) {
+                            Icon(
+                                if (state.listMode) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
+                                contentDescription = stringResource(
+                                    if (state.listMode) R.string.catalog_show_grid else R.string.catalog_show_list,
+                                ),
+                            )
+                        }
+                        Box {
+                            IconButton(onClick = { sortExpanded = true }) {
                                 Icon(
-                                    if (state.listMode) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
-                                    contentDescription = stringResource(
-                                        if (state.listMode) R.string.catalog_show_grid else R.string.catalog_show_list,
-                                    ),
+                                    Icons.AutoMirrored.Filled.Sort,
+                                    contentDescription = stringResource(R.string.catalog_sort),
                                 )
                             }
-                            Box {
-                                IconButton(onClick = { sortExpanded = true }) {
-                                    Icon(
-                                        Icons.AutoMirrored.Filled.Sort,
-                                        contentDescription = stringResource(R.string.catalog_sort),
+                            DropdownMenu(
+                                expanded = sortExpanded,
+                                onDismissRequest = { sortExpanded = false },
+                            ) {
+                                CatalogSort.entries.forEach { sort ->
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(sort.labelRes)) },
+                                        onClick = {
+                                            onSortSelected(sort)
+                                            sortExpanded = false
+                                        },
+                                        trailingIcon = if (state.sort == sort) {
+                                            { Text("✓") }
+                                        } else {
+                                            null
+                                        },
                                     )
-                                }
-                                DropdownMenu(
-                                    expanded = sortExpanded,
-                                    onDismissRequest = { sortExpanded = false },
-                                ) {
-                                    CatalogSort.entries.forEach { sort ->
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(sort.labelRes)) },
-                                            onClick = {
-                                                onSortSelected(sort)
-                                                sortExpanded = false
-                                            },
-                                            trailingIcon = if (state.sort == sort) {
-                                                { Text("✓") }
-                                            } else {
-                                                null
-                                            },
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -182,46 +184,75 @@ fun CatalogScreen(
             )
         },
     ) { padding ->
-        when {
-            state.isLoading && state.items.isEmpty() -> {
-                Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.testTag("catalogLoading"))
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            CatalogFilterChips(
+                selected = state.filter,
+                onFilterSelected = onFilterSelected,
+            )
+            when {
+                state.isLoading && state.items.isEmpty() -> {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(modifier = Modifier.testTag("catalogLoading"))
+                    }
                 }
-            }
 
-            state.items.isEmpty() -> {
-                EmptyCatalog(
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                    query = state.query,
-                    onRefresh = onRefresh,
-                )
-            }
+                state.items.isEmpty() -> {
+                    EmptyCatalog(
+                        modifier = Modifier.fillMaxSize(),
+                        query = state.query,
+                        onRefresh = onRefresh,
+                    )
+                }
 
-            else -> {
-                PullToRefreshBox(
-                    isRefreshing = state.isRefreshing,
-                    onRefresh = onRefresh,
-                    modifier = Modifier.fillMaxSize().padding(padding),
-                ) {
-                    if (state.listMode) {
-                        CatalogList(
-                            state = state,
-                            selectedBookId = selectedBookId,
-                            bottomContentPadding = bottomContentPadding,
-                            onBookClick = onBookClick,
-                            onLoadNext = onLoadNext,
-                        )
-                    } else {
-                        CatalogGrid(
-                            state = state,
-                            selectedBookId = selectedBookId,
-                            bottomContentPadding = bottomContentPadding,
-                            onBookClick = onBookClick,
-                            onLoadNext = onLoadNext,
-                        )
+                else -> {
+                    PullToRefreshBox(
+                        isRefreshing = state.isRefreshing,
+                        onRefresh = onRefresh,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (state.listMode) {
+                            CatalogList(
+                                state = state,
+                                selectedBookId = selectedBookId,
+                                bottomContentPadding = bottomContentPadding,
+                                onBookClick = onBookClick,
+                                onLoadNext = onLoadNext,
+                            )
+                        } else {
+                            CatalogGrid(
+                                state = state,
+                                selectedBookId = selectedBookId,
+                                bottomContentPadding = bottomContentPadding,
+                                onBookClick = onBookClick,
+                                onLoadNext = onLoadNext,
+                            )
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun CatalogFilterChips(
+    selected: CatalogFilter,
+    onFilterSelected: (CatalogFilter) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag("catalogFilterChips"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CatalogFilter.entries.forEach { filter ->
+            FilterChip(
+                selected = selected == filter,
+                onClick = { onFilterSelected(filter) },
+                label = { Text(stringResource(filter.labelRes)) },
+            )
         }
     }
 }

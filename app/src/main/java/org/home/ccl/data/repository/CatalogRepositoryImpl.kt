@@ -56,12 +56,13 @@ class CatalogRepositoryImpl(
             }
         }
     }
+
     override suspend fun getBooks(
         page: Int,
         perPage: Int,
         sort: String,
         search: String?,
-        discover: Boolean,
+        readFilter: String?,
     ): CatalogPage = withContext(Dispatchers.IO) {
         sessionManager.withSession { api, serverUrl ->
             val response = api.getBooks(
@@ -69,7 +70,7 @@ class CatalogRepositoryImpl(
                 perPage = perPage,
                 sort = sort,
                 search = search?.takeIf { it.isNotBlank() },
-                filter = if (discover) "discover" else null,
+                filter = readFilter,
             )
             CatalogPage(
                 items = response.items.map { it.toDomain(serverUrl) },

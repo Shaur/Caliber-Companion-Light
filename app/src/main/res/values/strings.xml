@@ -55,7 +55,6 @@
     <!-- Main navigation and profile -->
     <string name="main_library">Library</string>
     <string name="main_shelves">Shelves</string>
-    <string name="main_discover">Discover</string>
     <string name="main_profile">Profile</string>
     <string name="main_select_book">Select a book in the catalog</string>
     <string name="profile_server">Server</string>
@@ -71,6 +70,10 @@
     <string name="catalog_show_grid">Show grid</string>
     <string name="catalog_show_list">Show list</string>
     <string name="catalog_sort">Sort</string>
+    <string name="catalog_filter_all">All</string>
+    <string name="catalog_filter_reading">Reading now</string>
+    <string name="catalog_filter_unread">Unread</string>
+    <string name="catalog_filter_finished">Finished</string>
     <string name="catalog_sort_newest">Newest first</string>
     <string name="catalog_sort_title">By title</string>
     <string name="catalog_sort_author">By author</string>

@@ -55,7 +55,6 @@
     <!-- Main navigation and profile -->
     <string name="main_library">Библиотека</string>
     <string name="main_shelves">Полки</string>
-    <string name="main_discover">Discover</string>
     <string name="main_profile">Профиль</string>
     <string name="main_select_book">Выберите книгу в каталоге</string>
     <string name="profile_server">Сервер</string>
@@ -71,6 +70,10 @@
     <string name="catalog_show_grid">Показать сеткой</string>
     <string name="catalog_show_list">Показать списком</string>
     <string name="catalog_sort">Сортировка</string>
+    <string name="catalog_filter_all">Все</string>
+    <string name="catalog_filter_reading">Читаю</string>
+    <string name="catalog_filter_unread">Непрочитанные</string>
+    <string name="catalog_filter_finished">Прочитанные</string>
     <string name="catalog_sort_newest">Сначала новые</string>
     <string name="catalog_sort_title">По названию</string>
     <string name="catalog_sort_author">По автору</string>

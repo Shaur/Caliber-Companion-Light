@@ -7,7 +7,7 @@ A native Android client for **Calibre-Web NextGen (CWNG)**. The catalog is inspi
 - server URL, username, and password;
 - CWNG `/api/v1` authentication with CSRF and session cookies;
 - automatic sign-in after an app restart or session expiration;
-- library, Discover, search, sorting, and server-side pagination;
+- library with read-status filter chips, search, sorting, and server-side pagination;
 - grid/list layouts with an adaptive column count;
 - NavigationBar on compact screens and NavigationRail on wide screens;
 - two-pane catalog/details layout on an unfolded Fold;
