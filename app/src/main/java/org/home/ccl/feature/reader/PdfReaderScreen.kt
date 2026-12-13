@@ -1,6 +1,5 @@
 package org.home.ccl.feature.reader
 
-import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,35 +13,21 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.LastPage
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.automirrored.filled.NavigateBefore
-import androidx.compose.material.icons.automirrored.filled.NavigateNext
-import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
-import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.FirstPage
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,13 +38,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,7 +55,9 @@ import org.home.ccl.core.asString
 import org.home.ccl.core.pdf.PdfTableOfContents
 import org.home.ccl.data.sync.ReadingSyncStatus
 import org.home.ccl.domain.model.PdfReaderSettings
-import org.home.ccl.ui.KoSyncStatusIcon
+import org.home.ccl.feature.reader.common.ReaderBottomBar
+import org.home.ccl.feature.reader.common.ReaderImmersiveEffect
+import org.home.ccl.feature.reader.common.ReaderTopBar
 import org.home.ccl.ui.viewModelFactory
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -112,7 +96,7 @@ fun PdfReaderScreen(
     val tocEntries = rememberPdfToc(destination.file, showToc)
     val errorMessage = state.error?.asString()
 
-    ImmersiveReaderEffect()
+    ReaderImmersiveEffect()
 
     fun closePanels() {
         showToc = false
@@ -156,52 +140,31 @@ fun PdfReaderScreen(
         }
 
         if (showOverlay) {
-            TopAppBar(
+            ReaderTopBar(
+                title = destination.title,
+                subtitle = null,
+                syncStatus = state.syncStatus,
+                tocEnabled = state.pageCount > 0,
+                tocDescriptionRes = R.string.reader_toc,
+                settingsDescriptionRes = R.string.reader_pdf_settings,
+                onBack = onBack,
+                onOpenToc = {
+                    showSettings = false
+                    showToc = true
+                },
+                onOpenSettings = {
+                    showToc = false
+                    showSettings = true
+                },
                 modifier = Modifier.align(Alignment.TopCenter),
-                title = {
-                    Text(destination.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
-                },
-                actions = {
-                    KoSyncStatusIcon(state.syncStatus)
-                    if (state.pageCount > 0) {
-                        Text(
-                            "${state.currentPage + 1} / ${state.pageCount}",
-                            modifier = Modifier.padding(end = 16.dp),
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    navigationIconContentColor = MaterialTheme.colorScheme.onSurface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                    actionIconContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
             )
 
-            if (state.error == null && state.isPositionResolved) {
-                PdfReaderBottomBar(
+            if (state.error == null && state.isPositionResolved && state.pageCount > 0) {
+                ReaderBottomBar(
+                    progress = (state.currentPage + 1).toFloat() / state.pageCount,
+                    label = "${state.currentPage + 1} / ${state.pageCount}",
+                    syncStatus = state.syncStatus,
                     modifier = Modifier.align(Alignment.BottomCenter),
-                    pageIndex = state.currentPage,
-                    pageCount = state.pageCount,
-                    onPageSelected = readerViewModel::goToPage,
-                    onOpenSettings = {
-                        showSettings = !showSettings
-                        showOverlay = true
-                    },
-                    onOpenToc = {
-                        showSettings = false
-                        showOverlay = false
-                        showToc = true
-                    },
                 )
             }
 
@@ -219,9 +182,7 @@ fun PdfReaderScreen(
                             readerViewModel.setRightToLeft(settings.rightToLeft)
                         }
                     },
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = READER_BOTTOM_BAR_HEIGHT),
+                    onDismiss = { showSettings = false },
                 )
             }
         }
@@ -236,18 +197,6 @@ fun PdfReaderScreen(
                 onDismiss = ::closePanels,
             )
         }
-    }
-}
-
-@Composable
-private fun ImmersiveReaderEffect() {
-    val activity = LocalView.current.context as? Activity
-    DisposableEffect(activity) {
-        val window = activity?.window
-        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
-        controller?.hide(WindowInsetsCompat.Type.systemBars())
-        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
-        onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 
@@ -282,72 +231,20 @@ private fun ReaderError(message: String, onBack: () -> Unit) {
     }
 }
 
-@Composable
-private fun PdfReaderBottomBar(
-    pageIndex: Int,
-    pageCount: Int,
-    onPageSelected: (Int) -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenToc: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth().height(READER_BOTTOM_BAR_HEIGHT),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = { onPageSelected(0) }, enabled = pageIndex > 0) {
-                Icon(Icons.Filled.FirstPage, contentDescription = stringResource(R.string.reader_first_page))
-            }
-            IconButton(onClick = { onPageSelected(pageIndex - 1) }, enabled = pageIndex > 0) {
-                Icon(
-                    Icons.AutoMirrored.Filled.NavigateBefore,
-                    contentDescription = stringResource(R.string.reader_previous_page),
-                )
-            }
-            IconButton(
-                onClick = { onPageSelected(pageIndex + 1) },
-                enabled = pageCount > 0 && pageIndex < pageCount - 1,
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Filled.NavigateNext,
-                    contentDescription = stringResource(R.string.reader_next_page),
-                )
-            }
-            IconButton(
-                onClick = { onPageSelected(pageCount - 1) },
-                enabled = pageCount > 0 && pageIndex < pageCount - 1,
-            ) {
-                Icon(Icons.AutoMirrored.Filled.LastPage, contentDescription = stringResource(R.string.reader_last_page))
-            }
-            IconButton(onClick = onOpenToc, enabled = pageCount > 0) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.reader_toc))
-            }
-            IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.reader_pdf_settings))
-            }
-        }
-    }
-}
-
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PdfReaderSettingsPanel(
     settings: PdfReaderSettings,
     onSettingsChange: (PdfReaderSettings) -> Unit,
-    modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 8.dp,
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
-            modifier = Modifier.padding(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(stringResource(R.string.reader_reading_mode), style = MaterialTheme.typography.titleSmall)
@@ -503,6 +400,4 @@ private fun PdfTocOverlay(
         }
     }
 }
-
-private val READER_BOTTOM_BAR_HEIGHT = 64.dp
 private const val TOC_HEIGHT_FRACTION = 0.75f

@@ -65,6 +65,10 @@ The expanded layout threshold is `840dp`. On wide screens, a `380dp` catalog pan
 
 English strings live in the base `values` resources and serve as the fallback; Russian strings live in `values-ru`. The language follows the system settings; Android 13+ supports per-app language selection through `localeConfig`. There is no separate in-app language switch.
 
+## Reader chrome
+
+Both readers present the same fullscreen interface: system bars are hidden, and a tap on the content toggles the shared chrome — a top bar with back navigation, the title, the sync status, and table-of-contents/settings actions, plus a bottom bar with reading progress, the sync status, and the position label (PDF pages, EPUB percent).
+
 ## PDF reader
 
 The reader opens an already downloaded local file. Paged mode fits each page into the available area (`ContentScale.Fit`), while continuous mode fills the screen width. White-margin cropping is calculated and cached separately for each page; if probing fails, the original page is used. All access to the non-thread-safe `PdfRenderer`, including document closure, is serialized with a single lock.

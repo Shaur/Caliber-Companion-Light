@@ -76,6 +76,9 @@ import org.home.ccl.data.epub.EpubReaderSession
 import org.home.ccl.data.epub.toReadiumPreferences
 import org.home.ccl.domain.model.EpubReaderSettings
 import org.home.ccl.domain.model.EpubReaderTheme
+import org.home.ccl.feature.reader.common.ReaderBottomBar
+import org.home.ccl.feature.reader.common.ReaderImmersiveEffect
+import org.home.ccl.feature.reader.common.ReaderTopBar
 import org.home.ccl.ui.theme.CclTheme
 import org.home.ccl.ui.KoSyncStatusIcon
 import org.home.ccl.ui.viewModelFactory
@@ -189,7 +192,6 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                     navigator = navigator,
                     onBack = ::finish,
                     onRetry = viewModel::open,
-                    onToggleControls = viewModel::toggleControls,
                     onShowTableOfContents = { viewModel.showTableOfContents(true) },
                     onDismissTableOfContents = { viewModel.showTableOfContents(false) },
                     onShowSettings = { viewModel.showSettings(true) },
@@ -266,7 +268,6 @@ private fun EpubReaderScreen(
     navigator: EpubNavigatorFragment?,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    onToggleControls: () -> Unit,
     onShowTableOfContents: () -> Unit,
     onDismissTableOfContents: () -> Unit,
     onShowSettings: () -> Unit,
@@ -279,6 +280,8 @@ private fun EpubReaderScreen(
             .fillMaxSize()
             .testTag("epubReader"),
     ) {
+        ReaderImmersiveEffect()
+
         if (state.session != null) {
             AndroidView(
                 factory = { context ->
@@ -326,48 +329,16 @@ private fun EpubReaderScreen(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        state.locator?.title?.takeIf { it.isNotBlank() && it != title }?.let { chapter ->
-                            Text(
-                                chapter,
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.common_back),
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = onShowTableOfContents,
-                        modifier = Modifier.testTag("epubTocButton"),
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.List,
-                            contentDescription = stringResource(R.string.reader_toc),
-                        )
-                    }
-                    IconButton(
-                        onClick = onShowSettings,
-                        modifier = Modifier.testTag("epubSettingsButton"),
-                    ) {
-                        Icon(
-                            Icons.Filled.Settings,
-                            contentDescription = stringResource(R.string.reader_epub_settings),
-                        )
-                    }
-                },
+            ReaderTopBar(
+                title = title,
+                subtitle = state.locator?.title,
+                syncStatus = state.syncStatus,
+                tocEnabled = true,
+                tocDescriptionRes = R.string.reader_toc,
+                settingsDescriptionRes = R.string.reader_epub_settings,
+                onBack = onBack,
+                onOpenToc = onShowTableOfContents,
+                onOpenSettings = onShowSettings,
             )
         }
 
@@ -377,7 +348,16 @@ private fun EpubReaderScreen(
             enter = fadeIn(),
             exit = fadeOut(),
         ) {
-            EpubProgressBar(state = state, onToggleControls = onToggleControls)
+            ReaderBottomBar(
+                progress = (state.locator?.locations?.totalProgression ?: 0.0)
+                    .coerceIn(0.0, 1.0).toFloat(),
+                label = stringResource(
+                    R.string.reader_progress_percent,
+                    (state.locator?.locations?.totalProgression ?: 0.0)
+                        .coerceIn(0.0, 1.0).times(100).roundToInt(),
+                ),
+                syncStatus = state.syncStatus,
+            )
         }
     }
 
@@ -397,42 +377,6 @@ private fun EpubReaderScreen(
             onDismiss = onDismissSettings,
             onSettingsChange = onSettingsChange,
         )
-    }
-}
-
-@Composable
-private fun EpubProgressBar(
-    state: EpubReaderUiState,
-    onToggleControls: () -> Unit,
-) {
-    val progression = (state.locator?.locations?.totalProgression ?: 0.0)
-        .coerceIn(0.0, 1.0)
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 3.dp,
-        onClick = onToggleControls,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            LinearProgressIndicator(
-                progress = { progression.toFloat() },
-                modifier = Modifier.weight(1f),
-            )
-            if (state.session != null) {
-                KoSyncStatusIcon(state.syncStatus)
-            }
-            Text(
-                stringResource(R.string.reader_progress_percent, (progression * 100).roundToInt()),
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
     }
 }
 

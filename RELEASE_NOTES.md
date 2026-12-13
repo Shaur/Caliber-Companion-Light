@@ -1,10 +1,9 @@
-# Caliber Companion Light 1.1.0
+# Caliber Companion Light 1.2.0
 
-## Shelves tab
+## Unified reader interface
 
-- New "Shelves" tab backed by the CWNG shelves API: `GET /api/v1/shelves` for the list and paged `GET /api/v1/shelves/{id}?sort=stored` for shelf contents.
-- Each shelf shows its name and book count; books inside reuse the catalog grid/list cards, paging, details screen, reading, downloading, and the mark-as-read action.
-- On an unfolded Fold the tab uses a two-pane layout: shelves on the left, shelf books and details on the right; on compact screens the panes stack with system Back navigation.
-- Empty states are localized (no shelves / empty shelf) in English and Russian.
+- The PDF and EPUB readers now share one fullscreen chrome: system bars are hidden in both, and a tap on the content toggles the controls.
+- Both readers use the same top bar — back navigation, title with an optional chapter subtitle, the KOSync status, and table-of-contents/settings actions — and the same bottom bar with reading progress, the sync status, and the position label (PDF shows `33 / 55` pages, EPUB shows a percentage).
+- PDF page-turn buttons were removed; pages are turned with swipes and the table of contents, matching the EPUB navigation model. PDF settings moved into a bottom sheet like the EPUB ones.
 
-**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.0.2...v1.1.0
+**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.1.0...v1.2.0
