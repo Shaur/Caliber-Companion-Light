@@ -77,6 +77,7 @@ import org.home.ccl.data.epub.toReadiumPreferences
 import org.home.ccl.domain.model.EpubReaderSettings
 import org.home.ccl.domain.model.EpubReaderTheme
 import org.home.ccl.ui.theme.CclTheme
+import org.home.ccl.ui.KoSyncStatusIcon
 import org.home.ccl.ui.viewModelFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.input.InputListener
@@ -107,7 +108,7 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                 bookTitle = bookTitle,
                 sessionManager = app.container.sessionManager,
                 readerRepository = app.container.epubReaderRepository,
-                progressRepository = app.container.epubProgressRepository,
+                progressRepository = app.container.readingProgressRepository,
                 settingsStore = app.container.settingsStore,
             )
         }
@@ -424,6 +425,9 @@ private fun EpubProgressBar(
                 progress = { progression.toFloat() },
                 modifier = Modifier.weight(1f),
             )
+            if (state.session != null) {
+                KoSyncStatusIcon(state.syncStatus)
+            }
             Text(
                 stringResource(R.string.reader_progress_percent, (progression * 100).roundToInt()),
                 style = MaterialTheme.typography.labelLarge,
@@ -573,7 +577,7 @@ private fun EpubSettingsSheet(
             }
             Card {
                 Text(
-                    stringResource(R.string.reader_epub_local_only),
+                    stringResource(R.string.reader_epub_sync_note),
                     modifier = Modifier.padding(12.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ReadingProgressEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -46,6 +46,21 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 db.execSQL("DROP TABLE reading_progress")
                 db.execSQL("ALTER TABLE reading_progress_new RENAME TO reading_progress")
+            }
+        }
+
+        // EPUB rows written before percentage-based sync stored timestamps in
+        // milliseconds while every other revision uses seconds; normalize them
+        // so conflict resolution compares comparable values.
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    UPDATE reading_progress
+                    SET updated_at = updated_at / 1000
+                    WHERE updated_at > 10000000000
+                    """.trimIndent(),
+                )
             }
         }
     }

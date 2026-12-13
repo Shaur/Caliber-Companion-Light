@@ -11,14 +11,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.home.ccl.core.UiText
 import org.home.ccl.core.toUserMessage
 import org.home.ccl.data.auth.SessionManager
 import org.home.ccl.data.epub.EpubReaderRepository
 import org.home.ccl.data.epub.EpubReaderSession
 import org.home.ccl.data.epub.toReadiumPreferences
-import org.home.ccl.data.local.EpubProgressRepository
 import org.home.ccl.data.local.SettingsStore
+import org.home.ccl.data.sync.InitialReadingProgress
+import org.home.ccl.data.sync.ReadingProgressRepository
+import org.home.ccl.data.sync.ReadingSyncStatus
+import org.home.ccl.domain.model.BookFormat
 import org.home.ccl.domain.model.EpubReaderSettings
 import org.readium.r2.shared.publication.Locator
 
@@ -28,13 +33,17 @@ class EpubReaderViewModel(
     val bookTitle: String,
     private val sessionManager: SessionManager,
     private val readerRepository: EpubReaderRepository,
-    private val progressRepository: EpubProgressRepository,
+    private val progressRepository: ReadingProgressRepository,
     private val settingsStore: SettingsStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(EpubReaderUiState())
     val state: StateFlow<EpubReaderUiState> = _state.asStateFlow()
     private var openJob: Job? = null
+    private var progressIdentity: InitialReadingProgress? = null
     private var lastQueuedLocator: String? = null
+    private var localRevision = 0
+    private val persistMutex = Mutex()
+    private var observationJob: Job? = null
 
     init {
         open()
@@ -45,43 +54,82 @@ class EpubReaderViewModel(
         _state.update { it.copy(isLoading = true, error = null) }
         openJob = viewModelScope.launch {
             try {
-                val accountKey = sessionManager.accountKey()
-                val savedLocator = progressRepository.get(accountKey, bookId)
+                val initial = progressRepository.resolve(bookId, file, BookFormat.EPUB)
+                progressIdentity = initial
+                lastQueuedLocator = null
                 val settings = settingsStore.epubReaderSettingsFlow.first()
                 val session = readerRepository.open(
-                    accountKey = accountKey,
+                    accountKey = initial.accountKey,
                     bookId = bookId,
                     file = file,
-                    locatorJson = savedLocator,
+                    locatorJson = initial.locatorJson,
+                    restorePercentage = if (initial.usePercentage) initial.percentage else null,
                     settings = settings,
                 )
-                lastQueuedLocator = null
                 _state.update {
                     it.copy(
                         session = session,
                         settings = settings,
                         isLoading = false,
+                        syncStatus = initial.status,
                     )
                 }
+                observeProgress(initial.accountKey)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
                 _state.update {
-                    it.copy(isLoading = false, error = error.toUserMessage())
+                    it.copy(isLoading = false, syncStatus = ReadingSyncStatus.UNAVAILABLE, error = error.toUserMessage())
+                }
+            }
+        }
+    }
+
+    private fun observeProgress(accountKey: String) {
+        observationJob?.cancel()
+        observationJob = viewModelScope.launch {
+            progressRepository.observe(accountKey, bookId, BookFormat.EPUB).collect { progress ->
+                if (progress != null) {
+                    _state.update {
+                        val status = when {
+                            progress.pendingSync -> ReadingSyncStatus.PENDING
+                            it.syncStatus == ReadingSyncStatus.UNAVAILABLE -> ReadingSyncStatus.UNAVAILABLE
+                            else -> ReadingSyncStatus.SYNCED
+                        }
+                        it.copy(syncStatus = status)
+                    }
                 }
             }
         }
     }
 
     fun onLocatorChanged(locator: Locator) {
-        _state.update { it.copy(locator = locator) }
         val session = _state.value.session ?: return
-        session.initialLocator = locator
+        val identity = progressIdentity ?: return
         val locatorJson = locator.toJSON().toString()
         if (locatorJson == lastQueuedLocator) return
         lastQueuedLocator = locatorJson
+        session.initialLocator = locator
+        val percentage = (locator.locations.totalProgression ?: 0.0).coerceIn(0.0, 1.0)
+        _state.update { it.copy(locator = locator) }
+        val revision = ++localRevision
         viewModelScope.launch {
-            progressRepository.save(session.key.accountKey, bookId, locatorJson)
+            persistMutex.withLock {
+                if (revision != localRevision) return@withLock
+                try {
+                    progressRepository.saveEpubLocal(
+                        accountKey = identity.accountKey,
+                        bookId = bookId,
+                        documentHash = identity.documentHash,
+                        locatorJson = locatorJson,
+                        percentage = percentage,
+                    )
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    _state.update { it.copy(syncStatus = ReadingSyncStatus.UNAVAILABLE) }
+                }
+            }
         }
     }
 
@@ -109,4 +157,5 @@ data class EpubReaderUiState(
     val controlsVisible: Boolean = true,
     val showTableOfContents: Boolean = false,
     val showSettings: Boolean = false,
+    val syncStatus: ReadingSyncStatus = ReadingSyncStatus.RESOLVING,
 )

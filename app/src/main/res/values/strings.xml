@@ -137,7 +137,7 @@
     <string name="reader_page_description">Page %1$d</string>
     <string name="reader_epub_opening">Opening the publication…</string>
     <string name="reader_epub_open_failed">Could not open the EPUB</string>
-    <string name="reader_epub_local_only">EPUB progress is stored locally; KOSync support will be added later</string>
+    <string name="reader_epub_sync_note">EPUB progress syncs by percentage; a KOReader client restores the nearest position</string>
     <string name="reader_epub_settings">EPUB settings</string>
     <string name="reader_font_size">Font size</string>
     <string name="reader_font_size_decrease">Decrease font size</string>

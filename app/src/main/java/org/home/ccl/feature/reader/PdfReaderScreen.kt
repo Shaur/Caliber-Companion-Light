@@ -73,6 +73,7 @@ import org.home.ccl.core.asString
 import org.home.ccl.core.pdf.PdfTableOfContents
 import org.home.ccl.data.sync.ReadingSyncStatus
 import org.home.ccl.domain.model.PdfReaderSettings
+import org.home.ccl.ui.KoSyncStatusIcon
 import org.home.ccl.ui.viewModelFactory
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -264,21 +265,6 @@ private fun ReaderPositionLoading() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-@Composable
-private fun KoSyncStatusIcon(status: ReadingSyncStatus) {
-    val (icon, descriptionRes) = when (status) {
-        ReadingSyncStatus.RESOLVING -> Icons.Filled.Sync to R.string.reader_sync_resolving
-        ReadingSyncStatus.SYNCED -> Icons.Filled.CloudDone to R.string.reader_sync_synced
-        ReadingSyncStatus.PENDING -> Icons.Filled.CloudUpload to R.string.reader_sync_pending
-        ReadingSyncStatus.UNAVAILABLE -> Icons.Filled.CloudOff to R.string.reader_sync_unavailable
-    }
-    Icon(
-        imageVector = icon,
-        contentDescription = stringResource(descriptionRes),
-        modifier = Modifier.padding(end = 4.dp).size(20.dp),
-    )
 }
 
 @Composable

@@ -14,6 +14,7 @@ import org.home.ccl.core.pdf.KoReaderDocumentHash
 import org.home.ccl.data.auth.SessionManager
 import org.home.ccl.data.local.ReadingProgressDao
 import org.home.ccl.data.local.ReadingProgressEntity
+import org.home.ccl.domain.model.BookFormat
 
 class ReadingProgressRepository(
     private val sessionManager: SessionManager,
@@ -22,10 +23,14 @@ class ReadingProgressRepository(
     private val scheduler: ProgressSyncScheduler,
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
-    suspend fun resolve(bookId: Int, file: File): InitialReadingProgress {
+    suspend fun resolve(
+        bookId: Int,
+        file: File,
+        format: BookFormat = BookFormat.PDF,
+    ): InitialReadingProgress {
         val accountKey = sessionManager.accountKey()
         val documentHash = withContext(Dispatchers.IO) { KoReaderDocumentHash.calculate(file) }
-        val stored = dao.get(accountKey, bookId)
+        val stored = dao.get(accountKey, bookId, format.name)
         val local = stored?.takeIf { it.documentHash == documentHash }
             ?: stored?.copy(documentHash = documentHash, pendingSync = true)
         if (local != null && local != stored) dao.upsert(local)
@@ -43,12 +48,15 @@ class ReadingProgressRepository(
                         ReadingProgressEntity(
                             accountKey = accountKey,
                             bookId = bookId,
+                            format = format.name,
                             documentHash = documentHash,
                             pageIndex = decision.pageIndex,
                             pageCount = local?.pageCount ?: 0,
                             percentage = remoteProgress.percentage ?: 0.0,
                             updatedAt = remoteProgress.timestamp,
                             pendingSync = false,
+                            // An EPUB locator from another revision is stale; restore by percentage.
+                            locator = if (format == BookFormat.EPUB) null else local?.locator,
                         ),
                     )
                 }
@@ -60,20 +68,25 @@ class ReadingProgressRepository(
                 }
                 ProgressSource.NONE -> Unit
             }
-            if (decision.needsPush) scheduler.schedule(accountKey, bookId)
+            if (decision.needsPush) scheduler.schedule(accountKey, bookId, format)
             InitialReadingProgress(
                 accountKey = accountKey,
                 documentHash = documentHash,
                 pageIndex = decision.pageIndex,
                 percentage = decision.percentage,
                 usePercentage = decision.source == ProgressSource.REMOTE && remote?.pageIndex == null,
+                locatorJson = if (format == BookFormat.EPUB && decision.source == ProgressSource.LOCAL) {
+                    local?.locator
+                } else {
+                    null
+                },
                 status = if (decision.needsPush) ReadingSyncStatus.PENDING else ReadingSyncStatus.SYNCED,
             )
         } catch (error: CancellationException) {
             if (error !is TimeoutCancellationException) throw error
-            offlineInitial(accountKey, documentHash, local)
+            offlineInitial(accountKey, documentHash, local, format)
         } catch (_: Exception) {
-            offlineInitial(accountKey, documentHash, local)
+            offlineInitial(accountKey, documentHash, local, format)
         }
     }
 
@@ -81,13 +94,15 @@ class ReadingProgressRepository(
         accountKey: String,
         documentHash: String,
         local: ReadingProgressEntity?,
+        format: BookFormat,
     ): InitialReadingProgress {
-        if (local?.pendingSync == true) scheduler.schedule(accountKey, local.bookId)
+        if (local?.pendingSync == true) scheduler.schedule(accountKey, local.bookId, format)
         return InitialReadingProgress(
             accountKey = accountKey,
             documentHash = documentHash,
             pageIndex = local?.pageIndex?.coerceAtLeast(0) ?: 0,
             percentage = local?.percentage,
+            locatorJson = if (format == BookFormat.EPUB) local?.locator else null,
             status = if (local?.pendingSync == true) {
                 ReadingSyncStatus.PENDING
             } else {
@@ -122,14 +137,55 @@ class ReadingProgressRepository(
         scheduler.schedule(accountKey, bookId)
     }
 
-    fun observe(accountKey: String, bookId: Int): Flow<ReadingProgressEntity?> = dao.observe(accountKey, bookId)
+    /** Stores an EPUB locator revision locally and queues the percentage-based push. */
+    suspend fun saveEpubLocal(
+        accountKey: String,
+        bookId: Int,
+        documentHash: String,
+        locatorJson: String,
+        percentage: Double,
+    ) {
+        if (percentage.isNaN() || percentage.isInfinite()) return
+        val previous = dao.get(accountKey, bookId, BookFormat.EPUB.name)
+        // Guard against pre-migration rows that kept millisecond timestamps.
+        val previousUpdatedAt = previous?.updatedAt
+            ?.takeIf { it < MILLIS_TIMESTAMP_THRESHOLD }
+            ?: 0L
+        val timestamp = maxOf(nowSeconds(), previousUpdatedAt + 1L)
+        dao.upsert(
+            ReadingProgressEntity(
+                accountKey = accountKey,
+                bookId = bookId,
+                format = BookFormat.EPUB.name,
+                documentHash = documentHash,
+                pageIndex = 0,
+                pageCount = 0,
+                percentage = percentage.coerceIn(0.0, 1.0),
+                updatedAt = timestamp,
+                pendingSync = true,
+                locator = locatorJson,
+            ),
+        )
+        scheduler.schedule(accountKey, bookId, BookFormat.EPUB)
+    }
 
-    suspend fun pushPending(accountKey: String, bookId: Int): PushResult {
-        val local = dao.get(accountKey, bookId)?.takeIf { it.pendingSync } ?: return PushResult.SUCCESS
+    fun observe(
+        accountKey: String,
+        bookId: Int,
+        format: BookFormat = BookFormat.PDF,
+    ): Flow<ReadingProgressEntity?> = dao.observe(accountKey, bookId, format.name)
+
+    suspend fun pushPending(
+        accountKey: String,
+        bookId: Int,
+        format: BookFormat = BookFormat.PDF,
+    ): PushResult {
+        val local = dao.get(accountKey, bookId, format.name)?.takeIf { it.pendingSync }
+            ?: return PushResult.SUCCESS
         return try {
             val accepted = client.putProgress(local, deviceName())
             if (accepted) {
-                dao.markSyncedIfUnchanged(accountKey, bookId, local.updatedAt)
+                dao.markSyncedIfUnchanged(accountKey, bookId, local.updatedAt, format.name)
                 return PushResult.SUCCESS
             }
 
@@ -143,6 +199,7 @@ class ReadingProgressRepository(
                 percentage = remote.percentage ?: local.percentage,
                 remoteUpdatedAt = remote.timestamp,
                 expectedUpdatedAt = local.updatedAt,
+                format = format.name,
             )
             PushResult.SUCCESS
         } catch (error: CancellationException) {
@@ -161,5 +218,8 @@ class ReadingProgressRepository(
     private companion object {
         const val REMOTE_RESOLVE_TIMEOUT_MS = 8_000L
         const val MAX_DEVICE_NAME_LENGTH = 80
+
+        // Timestamps above this value are milliseconds, not seconds.
+        const val MILLIS_TIMESTAMP_THRESHOLD = 10_000_000_000L
     }
 }

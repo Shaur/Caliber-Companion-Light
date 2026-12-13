@@ -15,12 +15,12 @@ A native Android client for **Calibre-Web NextGen (CWNG)**. The catalog is inspi
 - PDF reader: paged/continuous modes, LTR/RTL, per-page cropping, and table of contents;
 - PDF reading position in Room and integrated KOSync synchronization;
 - EPUB reader based on Readium: paged/continuous modes, table of contents, font size, and light/dark/sepia themes;
-- independent local EPUB positions stored as Readium Locator JSON in Room;
+- EPUB reading progress synced through KOSync by percentage with Readium Locator JSON kept locally;
 - Russian and English UI, including errors and accessibility text;
 - offline queue through WorkManager and timestamp-based conflict resolution;
 - password storage with Android Keystore (AES/GCM).
 
-EPUB KOSync is the next milestone. EPUB positions currently remain local and are never sent to the PDF synchronization pipeline.
+EPUB syncs through the same KOSync pipeline as PDF; see the KOSync section below.
 
 ## Technologies
 
@@ -74,13 +74,17 @@ In continuous mode, initial scrolling finishes before visible-page callbacks are
 
 EPUB files open offline after download. Readium runs in a dedicated `FragmentActivity`; the surrounding controls and settings use Compose Material 3. The reader supports paged and continuous navigation, table of contents, font-size adjustment, light/dark/sepia themes, and Fold configuration changes.
 
-Positions are stored locally as Readium Locator JSON. Room distinguishes PDF and EPUB records with an `account + book + format` primary key, so both formats of the same book keep independent positions. EPUB does not use the PDF KOSync repository or WorkManager scheduler. A Readium Locator/CFI is not a KOReader XPointer; EPUB KOSync requires a separate conversion layer.
+Positions are kept locally as Readium Locator JSON. Room distinguishes PDF and EPUB records with an `account + book + format` primary key, so both formats of the same book keep independent positions. A Readium Locator/CFI is not a KOReader XPointer, so EPUB sync uses percentage-based positions; see KOSync below.
 
-## PDF KOSync
+## KOSync
 
-The document ID uses KOReader's current `util.partialMD5()` algorithm: up to 12 samples of 1024 bytes at offsets `0, 1024, 4096, …, 1024·4^i`. The PDF locator is one-based on the server, while Room stores a zero-based page index locally; the percentage is sent separately in the `0..1` range.
+Both formats share one pipeline: positions are written to Room first, then WorkManager performs the PUT with a Connectivity constraint and exponential backoff, and a read-only `accepted:false` response triggers reconciliation through GET. Conflict resolution compares timestamps with the same monotonic local-clock rules for both formats.
 
-On opening, the newer local/remote revision is selected. Pending local progress wins an equal timestamp, and local timestamps are monotonic for each book, so rapid transitions within one second are not lost. Changes are saved to Room first, then WorkManager performs the PUT with a Connectivity constraint and exponential backoff. `accepted:false` is treated as a conflict even with HTTP status 200.
+PDF sync is page-based. The document ID uses KOReader's current `util.partialMD5()` algorithm: up to 12 samples of 1024 bytes at offsets `0, 1024, 4096, …, 1024·4^i`. The PDF locator is one-based on the server, while Room stores a zero-based page index locally; the percentage is sent separately in the `0..1` range.
+
+EPUB sync is percentage-based. The document ID is the same `partialMD5()` over the `.epub` file, and the PUT carries the percent value (`34.5`) in the `progress` string plus the exact fraction in `percentage`. KOReader-compatible servers store the progress string verbatim and drive conflicts with the percentage, so CCL-to-CCL sync is exact, while KOReader compatibility is percentage-level: a KOReader client restores the nearest position instead of an identical text location because its XPointer format depends on its own layout engine. On open, a winning remote revision restores the Readium position closest to the synced percentage.
+
+On opening, the newer local/remote revision is selected. Pending local progress wins an equal timestamp, and local timestamps are monotonic for each book and format, so rapid transitions within one second are not lost. Changes are saved to Room first, then WorkManager performs the PUT. `accepted:false` is treated as a conflict even with HTTP status 200.
 
 The Basic Auth password is read from Keystore only for the duration of a request. Shared KOSync is used without a private per-device journal. CWNG may reject a cross-device update with a lower percentage; on `accepted:false`, the surviving server position becomes the local one. The reader status shows synced/pending/unavailable; a network error does not prevent opening a local PDF.
 

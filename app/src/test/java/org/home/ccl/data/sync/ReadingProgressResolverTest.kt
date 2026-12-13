@@ -74,6 +74,42 @@ class ReadingProgressResolverTest {
         assertFalse(decision.needsPush)
     }
 
+    @Test
+    fun `epub remote percentage without page index wins by timestamp`() {
+        val decision = ReadingProgressResolver.decide(
+            local = local(page = 0, updatedAt = 1_000L, pending = false),
+            remote = RemoteReadingProgress(
+                document = "hash",
+                pageIndex = null,
+                percentage = 0.42,
+                timestamp = 2_000L,
+                deviceId = "other-device",
+            ),
+        )
+
+        assertEquals(ProgressSource.REMOTE, decision.source)
+        assertEquals(0, decision.pageIndex)
+        assertEquals(0.42, decision.percentage)
+        assertFalse(decision.needsPush)
+    }
+
+    @Test
+    fun `epub pending local wins equal timestamp without page index`() {
+        val decision = ReadingProgressResolver.decide(
+            local = local(page = 0, updatedAt = 2_000L, pending = true),
+            remote = RemoteReadingProgress(
+                document = "hash",
+                pageIndex = null,
+                percentage = 0.42,
+                timestamp = 2_000L,
+                deviceId = "other-device",
+            ),
+        )
+
+        assertEquals(ProgressSource.LOCAL, decision.source)
+        assertTrue(decision.needsPush)
+    }
+
     private fun local(page: Int, updatedAt: Long, pending: Boolean) = ReadingProgressEntity(
         accountKey = "account",
         bookId = 7,

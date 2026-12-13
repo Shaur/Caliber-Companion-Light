@@ -19,6 +19,7 @@ import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubPreferences
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
+import org.readium.r2.shared.publication.services.positions
 import org.readium.r2.shared.util.asset.Asset
 import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.http.DefaultHttpClient
@@ -46,6 +47,7 @@ class EpubReaderRepository(
         bookId: Int,
         file: File,
         locatorJson: String?,
+        restorePercentage: Double?,
         settings: EpubReaderSettings,
     ): EpubReaderSession = openMutex.withLock {
         val key = EpubReaderSessionKey(accountKey, bookId, file.absolutePath)
@@ -63,6 +65,7 @@ class EpubReaderRepository(
                 val publication = publicationOpener.open(asset, allowUserInteraction = false).getOrNull()
                     ?: throw LocalizedException(R.string.error_epub_open)
                 val initialLocator = locatorJson?.let(::parseLocator)
+                    ?: restorePercentage?.let { nearestLocator(publication, it) }
                 EpubReaderSession(
                     key = key,
                     asset = asset,
@@ -92,6 +95,19 @@ class EpubReaderRepository(
         Locator.fromJSON(JSONObject(value))
     } catch (_: Exception) {
         null
+    }
+
+    /**
+     * Percentage-based restoration: picks the Readium position closest to the
+     * synced progress. Used when the stored locator is missing or stale (for
+     * example after a remote revision won conflict resolution).
+     */
+    private suspend fun nearestLocator(publication: Publication, percentage: Double): Locator? {
+        val target = percentage.coerceIn(0.0, 1.0)
+        return publication.positions().minByOrNull { locator ->
+            val progression = locator.locations.totalProgression ?: return@minByOrNull Double.MAX_VALUE
+            kotlin.math.abs(progression - target)
+        }
     }
 }
 

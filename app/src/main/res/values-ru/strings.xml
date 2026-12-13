@@ -137,7 +137,7 @@
     <string name="reader_page_description">Страница %1$d</string>
     <string name="reader_epub_opening">Открываем публикацию…</string>
     <string name="reader_epub_open_failed">Не удалось открыть EPUB</string>
-    <string name="reader_epub_local_only">Позиция EPUB хранится локально; поддержка KOSync будет добавлена позже</string>
+    <string name="reader_epub_sync_note">Позиция EPUB синхронизируется по проценту; KOReader восстанавливает ближайшую позицию</string>
     <string name="reader_epub_settings">Настройки EPUB</string>
     <string name="reader_font_size">Размер шрифта</string>
     <string name="reader_font_size_decrease">Уменьшить размер шрифта</string>
