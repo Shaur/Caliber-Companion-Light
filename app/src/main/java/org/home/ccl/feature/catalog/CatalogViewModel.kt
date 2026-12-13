@@ -2,6 +2,7 @@ package org.home.ccl.feature.catalog
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.annotation.StringRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -10,6 +11,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.home.ccl.R
+import org.home.ccl.core.UiText
 import org.home.ccl.core.toUserMessage
 import org.home.ccl.data.local.SettingsStore
 import org.home.ccl.domain.model.CatalogBook
@@ -171,7 +174,7 @@ data class CatalogUiState(
     val isLoading: Boolean = true,
     val isRefreshing: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 enum class CatalogMode {
@@ -179,8 +182,8 @@ enum class CatalogMode {
     DISCOVER,
 }
 
-enum class CatalogSort(val apiValue: String, val label: String) {
-    NEWEST("new", "Сначала новые"),
-    TITLE("abc", "По названию"),
-    AUTHOR("authaz", "По автору"),
+enum class CatalogSort(val apiValue: String, @StringRes val labelRes: Int) {
+    NEWEST("new", R.string.catalog_sort_newest),
+    TITLE("abc", R.string.catalog_sort_title),
+    AUTHOR("authaz", R.string.catalog_sort_author),
 }

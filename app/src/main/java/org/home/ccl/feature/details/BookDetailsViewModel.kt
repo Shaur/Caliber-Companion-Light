@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.home.ccl.R
+import org.home.ccl.core.UiText
 import org.home.ccl.core.toUserMessage
 import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.repository.BookFileRepository
@@ -62,7 +64,7 @@ class BookDetailsViewModel(
                     it.copy(
                         isDownloading = false,
                         downloadedPdf = file,
-                        downloadMessage = "PDF скачан",
+                        downloadMessage = UiText(R.string.details_pdf_downloaded),
                     )
                 }
             } catch (error: CancellationException) {
@@ -91,7 +93,7 @@ class BookDetailsViewModel(
                     it.copy(
                         isDeleting = false,
                         downloadedPdf = null,
-                        downloadMessage = "Файл удалён с устройства",
+                        downloadMessage = UiText(R.string.details_file_deleted),
                     )
                 }
             } catch (error: CancellationException) {
@@ -118,6 +120,6 @@ data class BookDetailsUiState(
     val isLoading: Boolean = true,
     val isDownloading: Boolean = false,
     val isDeleting: Boolean = false,
-    val downloadMessage: String? = null,
-    val error: String? = null,
+    val downloadMessage: UiText? = null,
+    val error: UiText? = null,
 )

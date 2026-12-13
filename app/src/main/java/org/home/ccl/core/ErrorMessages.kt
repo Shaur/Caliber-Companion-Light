@@ -1,21 +1,22 @@
 package org.home.ccl.core
 
 import java.io.IOException
+import org.home.ccl.R
 import retrofit2.HttpException
 
-fun Throwable.toUserMessage(): String = when (this) {
+fun Throwable.toUserMessage(): UiText = when (this) {
+    is LocalizedException -> UiText(messageRes)
+    is LocalizedInputException -> UiText(messageRes)
     is HttpException -> when (code()) {
-        400 -> "Сервер отклонил запрос. Проверьте адрес и данные"
-        401 -> "Неверный логин или пароль"
-        403 -> "Действие запрещено настройками сервера"
-        404 -> "Ресурс не найден на сервере"
-        429 -> "Слишком много попыток. Попробуйте позже"
-        in 500..599 -> "Ошибка сервера (${code()})"
-        else -> "Ошибка HTTP ${code()}"
+        400 -> UiText(R.string.error_http_400)
+        401 -> UiText(R.string.error_http_401)
+        403 -> UiText(R.string.error_http_403)
+        404 -> UiText(R.string.error_http_404)
+        429 -> UiText(R.string.error_http_429)
+        in 500..599 -> UiText(R.string.error_http_server, listOf(code()))
+        else -> UiText(R.string.error_http_other, listOf(code()))
     }
-    is IOException -> message?.takeIf { it.isNotBlank() }
-        ?: "Не удалось подключиться к серверу"
-    is IllegalArgumentException -> message?.takeIf { it.isNotBlank() }
-        ?: "Некорректные данные"
-    else -> message?.takeIf { it.isNotBlank() } ?: "Неизвестная ошибка"
+    is IOException -> UiText(R.string.common_network_error)
+    is IllegalArgumentException -> UiText(R.string.common_invalid_data)
+    else -> UiText(R.string.common_unknown_error)
 }

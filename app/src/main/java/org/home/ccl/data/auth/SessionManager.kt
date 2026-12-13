@@ -1,6 +1,5 @@
 package org.home.ccl.data.auth
 
-import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,6 +10,9 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import org.home.ccl.R
+import org.home.ccl.core.LocalizedException
+import org.home.ccl.core.LocalizedInputException
 import org.home.ccl.core.network.ServerUrl
 import org.home.ccl.core.security.CredentialStore
 import org.home.ccl.data.api.CwngApi
@@ -59,8 +61,8 @@ class SessionManager(
         loginMutex.withLock {
             val normalizedUrl = ServerUrl.normalize(serverUrl)
             val normalizedUsername = username.trim()
-            require(normalizedUsername.isNotEmpty()) { "Введите логин" }
-            require(password.isNotEmpty()) { "Введите пароль" }
+            if (normalizedUsername.isEmpty()) throw LocalizedInputException(R.string.error_username_required)
+            if (password.isEmpty()) throw LocalizedInputException(R.string.error_password_required)
 
             if (activeServerUrl != normalizedUrl) {
                 cookieJar.clear()
@@ -77,7 +79,7 @@ class SessionManager(
                 ),
             )
             if (!response.isSuccessful) throw HttpException(response)
-            val profile = (response.body() ?: throw IOException("Пустой ответ сервера")).toDomain()
+            val profile = (response.body() ?: throw LocalizedException(R.string.error_empty_server_response)).toDomain()
 
             activeServerUrl = normalizedUrl
             activeUsername = normalizedUsername
@@ -98,7 +100,7 @@ class SessionManager(
             if (error.code() != 401) throw error
             val account = settingsStore.account()
             val password = credentialStore.getPassword()
-                ?: throw IOException("Сессия истекла. Войдите снова")
+                ?: throw LocalizedException(R.string.error_session_expired)
             login(account.serverUrl, account.username, password)
             block(apiFor(account.serverUrl), account.serverUrl)
         }
@@ -139,7 +141,7 @@ class SessionManager(
         val account = settingsStore.account()
         val password = credentialStore.getPassword()
         if (account.serverUrl.isBlank() || account.username.isBlank() || password.isNullOrEmpty()) {
-            throw IOException("Войдите в аккаунт для KOSync")
+            throw LocalizedException(R.string.error_kosync_login_required)
         }
         return block(ServerUrl.normalize(account.serverUrl), account.username.trim(), password)
     }
@@ -147,7 +149,7 @@ class SessionManager(
     private suspend fun ensureAuthenticated(): Pair<CwngApi, String> {
         val account = settingsStore.account()
         if (account.serverUrl.isBlank() || account.username.isBlank()) {
-            throw IOException("Сервер не настроен")
+            throw LocalizedException(R.string.error_server_not_configured)
         }
         val serverUrl = ServerUrl.normalize(account.serverUrl)
         val password = credentialStore.getPassword()
@@ -157,7 +159,7 @@ class SessionManager(
             password == null ||
             !cookieJar.hasCookies(serverUrl.toHttpUrl())
         if (needsLogin) {
-            if (password == null) throw IOException("Войдите в аккаунт")
+            if (password == null) throw LocalizedException(R.string.error_login_required)
             login(serverUrl, account.username, password)
         }
         return apiFor(serverUrl) to serverUrl

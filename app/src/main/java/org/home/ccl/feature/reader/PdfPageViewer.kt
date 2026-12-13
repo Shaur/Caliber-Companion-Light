@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -42,7 +43,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import org.home.ccl.core.pdf.PdfDocumentHandle
+import org.home.ccl.core.UiText
 import org.home.ccl.core.toUserMessage
+import org.home.ccl.R
 import kotlin.math.abs
 
 @Composable
@@ -56,7 +59,7 @@ fun PdfPageViewer(
     onRequestPage: (Int) -> Unit,
     onPageChanged: (Int, Int) -> Unit,
     onDocumentOpened: (Int) -> Unit,
-    onError: (String) -> Unit,
+    onError: (UiText) -> Unit,
 ) {
     val document = rememberPdfDocument(file, onDocumentOpened, onError)
     val configuration = LocalConfiguration.current
@@ -102,7 +105,7 @@ fun PdfPageViewer(
 private fun rememberPdfDocument(
     file: File,
     onDocumentOpened: (Int) -> Unit,
-    onError: (String) -> Unit,
+    onError: (UiText) -> Unit,
 ): PdfDocumentHandle? {
     var document by remember(file) { mutableStateOf<PdfDocumentHandle?>(null) }
     val onOpenedLatest by rememberUpdatedState(onDocumentOpened)
@@ -137,7 +140,7 @@ private fun PdfPagedViewer(
     onTap: () -> Unit,
     onRequestPage: (Int) -> Unit,
     onPageChanged: (Int, Int) -> Unit,
-    onError: (String) -> Unit,
+    onError: (UiText) -> Unit,
 ) {
     val pageIndex = currentPage.coerceIn(0, document.pageCount - 1)
     var rendered by remember(document) { mutableStateOf<RenderedPdfPage?>(null) }
@@ -192,7 +195,7 @@ private fun PdfPagedViewer(
         } else {
             Image(
                 bitmap = page.bitmap,
-                contentDescription = "Страница ${pageIndex + 1}",
+                contentDescription = stringResource(R.string.reader_page_description, pageIndex + 1),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
             )
@@ -209,7 +212,7 @@ private fun PdfContinuousViewer(
     autoCrop: Boolean,
     onTap: () -> Unit,
     onPageChanged: (Int, Int) -> Unit,
-    onError: (String) -> Unit,
+    onError: (UiText) -> Unit,
 ) {
     val listState = rememberLazyListState()
     var initialScrollDone by remember(document) { mutableStateOf(false) }
@@ -271,7 +274,7 @@ private fun PdfContinuousPage(
     targetWidthPx: Int,
     autoCrop: Boolean,
     onTap: () -> Unit,
-    onError: (String) -> Unit,
+    onError: (UiText) -> Unit,
 ) {
     var rendered by remember(document, index, targetWidthPx, autoCrop) {
         mutableStateOf<ImageBitmap?>(null)
@@ -305,7 +308,7 @@ private fun PdfContinuousPage(
         } else {
             Image(
                 bitmap = bitmap,
-                contentDescription = "Страница ${index + 1}",
+                contentDescription = stringResource(R.string.reader_page_description, index + 1),
                 modifier = Modifier.fillMaxWidth().background(Color.White),
                 contentScale = ContentScale.FillWidth,
             )

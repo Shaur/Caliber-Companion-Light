@@ -1,3 +1,132 @@
 <resources>
     <string name="app_name">Caliber Companion Light</string>
+
+    <!-- Common -->
+    <string name="common_back">Back</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_refresh">Refresh</string>
+    <string name="common_unknown_error">Unknown error</string>
+    <string name="common_invalid_data">Invalid data</string>
+    <string name="common_network_error">Could not connect to the server</string>
+    <string name="error_http_400">The server rejected the request. Check the address and data</string>
+    <string name="error_http_401">Invalid username or password</string>
+    <string name="error_http_403">This action is disabled by the server settings</string>
+    <string name="error_http_404">Resource not found on the server</string>
+    <string name="error_http_429">Too many attempts. Try again later</string>
+    <string name="error_http_server">Server error (%1$d)</string>
+    <string name="error_http_other">HTTP error %1$d</string>
+
+    <!-- Validation and local data -->
+    <string name="error_server_url_required">Enter the server address</string>
+    <string name="error_server_url_invalid">Invalid server address</string>
+    <string name="error_server_url_scheme">Only HTTP and HTTPS addresses are supported</string>
+    <string name="error_server_url_credentials">Enter the username and password separately</string>
+    <string name="error_resource_url_invalid">Invalid resource URL</string>
+    <string name="error_username_required">Enter your username</string>
+    <string name="error_password_required">Enter your password</string>
+    <string name="error_empty_server_response">The server returned an empty response</string>
+    <string name="error_session_expired">Your session has expired. Sign in again</string>
+    <string name="error_kosync_login_required">Sign in to your account to use KOSync</string>
+    <string name="error_server_not_configured">The server is not configured</string>
+    <string name="error_login_required">Sign in to your account</string>
+    <string name="error_kosync_device_unauthorized">KOSync did not authorize this device</string>
+    <string name="error_kosync_auth">KOSync: check your username and password</string>
+    <string name="error_no_pdf">This book has no PDF file</string>
+    <string name="error_file_delete">Could not delete the PDF file</string>
+    <string name="error_pdf_invalid_response">The server returned a file that is not a PDF</string>
+    <string name="error_books_directory">The book directory is unavailable</string>
+    <string name="error_pdf_empty">The PDF has no pages</string>
+    <string name="error_pdf_download_empty">The downloaded PDF is empty</string>
+    <string name="error_pdf_not_found">PDF file not found</string>
+
+    <!-- Sign in -->
+    <string name="login_subtitle">Calibre-Web NextGen client</string>
+    <string name="login_server_url">Server address</string>
+    <string name="login_username">Username</string>
+    <string name="login_password">Password</string>
+    <string name="login_password_hide">Hide password</string>
+    <string name="login_password_show">Show password</string>
+    <string name="login_sign_in">Sign in</string>
+    <string name="login_profile_hint">You can change the server and credentials in Profile</string>
+
+    <!-- Main navigation and profile -->
+    <string name="main_library">Library</string>
+    <string name="main_discover">Discover</string>
+    <string name="main_profile">Profile</string>
+    <string name="main_select_book">Select a book in the catalog</string>
+    <string name="profile_server">Server</string>
+    <string name="profile_kosync_enabled">KOSync is enabled</string>
+    <string name="profile_kosync_disabled">KOSync is disabled on the server</string>
+    <string name="profile_kosync_enable_hint">Reading progress sync will be available after enabling KOReader Sync in the CWNG settings.</string>
+    <string name="profile_logout">Sign out</string>
+    <string name="profile_version">Caliber Companion Light · %1$s</string>
+
+    <!-- Catalog -->
+    <string name="catalog_search">Search the library</string>
+    <string name="catalog_search_close">Close search</string>
+    <string name="catalog_show_grid">Show grid</string>
+    <string name="catalog_show_list">Show list</string>
+    <string name="catalog_sort">Sort</string>
+    <string name="catalog_sort_newest">Newest first</string>
+    <string name="catalog_sort_title">By title</string>
+    <string name="catalog_sort_author">By author</string>
+    <string name="reading_in_progress">Reading</string>
+    <string name="reading_finished">Finished</string>
+    <string name="reading_now">Currently reading</string>
+    <string name="catalog_author_unknown">Unknown author</string>
+    <string name="catalog_cover_description">Cover: %1$s</string>
+    <string name="catalog_empty">Your library is empty</string>
+    <string name="catalog_no_results">Nothing found</string>
+
+    <!-- Book details -->
+    <string name="details_book">Book</string>
+    <string name="details_load_failed">Could not load the book</string>
+    <string name="details_rating">Rating</string>
+    <string name="details_publication">Publication</string>
+    <string name="details_date">Date</string>
+    <string name="details_publisher">Publisher</string>
+    <string name="details_language">Language</string>
+    <string name="details_tags">Tags</string>
+    <string name="details_description">Description</string>
+    <string name="details_files">Files</string>
+    <string name="details_size_unknown">unknown size</string>
+    <string name="details_series_book">book %1$s</string>
+    <string name="details_reading">Reading</string>
+    <string name="details_read_pdf">Read PDF</string>
+    <string name="details_download_pdf">Download PDF</string>
+    <string name="details_delete_file">Delete file</string>
+    <string name="details_pdf_downloaded">PDF downloaded</string>
+    <string name="details_file_deleted">File deleted from this device</string>
+    <string name="details_on_device">On this device: %1$s</string>
+    <string name="details_epub_unavailable">EPUB is available on the server. The EPUB reader will be added after the PDF reader.</string>
+    <string name="details_no_supported_format">This book has no supported file format</string>
+    <string name="file_size_gb">%1$.1f GB</string>
+    <string name="file_size_mb">%1$.1f MB</string>
+    <string name="file_size_kb">%1$.1f KB</string>
+    <string name="file_size_bytes">%1$d B</string>
+
+    <!-- PDF reader -->
+    <string name="reader_restore_position">Restoring your reading position…</string>
+    <string name="reader_sync_resolving">KOSync: restoring position</string>
+    <string name="reader_sync_synced">KOSync: synced</string>
+    <string name="reader_sync_pending">KOSync: waiting to sync</string>
+    <string name="reader_sync_unavailable">KOSync: unavailable, position saved locally</string>
+    <string name="reader_open_failed">Could not open the PDF</string>
+    <string name="reader_return_to_book">Return to book</string>
+    <string name="reader_first_page">First page</string>
+    <string name="reader_previous_page">Previous page</string>
+    <string name="reader_next_page">Next page</string>
+    <string name="reader_last_page">Last page</string>
+    <string name="reader_toc">Contents</string>
+    <string name="reader_pdf_settings">PDF settings</string>
+    <string name="reader_reading_mode">Reading mode</string>
+    <string name="reader_mode_paged">Paged</string>
+    <string name="reader_mode_continuous">Continuous</string>
+    <string name="reader_direction">Direction</string>
+    <string name="reader_direction_ltr">Left to right</string>
+    <string name="reader_direction_rtl">Right to left</string>
+    <string name="reader_crop_margins">Crop white margins</string>
+    <string name="reader_crop_description">Bounds are detected separately for each page</string>
+    <string name="reader_toc_empty">This document has no table of contents</string>
+    <string name="reader_page_description">Page %1$d</string>
 </resources>

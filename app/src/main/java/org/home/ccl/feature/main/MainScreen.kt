@@ -1,6 +1,7 @@
 package org.home.ccl.feature.main
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -50,6 +51,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -57,6 +59,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import java.io.File
 import org.home.ccl.AppContainer
 import org.home.ccl.CclApplication
+import org.home.ccl.R
 import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.model.UserProfile
 import org.home.ccl.feature.catalog.CatalogMode
@@ -166,7 +169,7 @@ private fun FloatingMainNavigation(
                         onClick = { onTabSelected(tab) },
                         modifier = Modifier.weight(1f),
                         icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(tab.label) },
+                        label = { Text(stringResource(tab.labelRes)) },
                     )
                 }
             }
@@ -194,7 +197,7 @@ private fun MainNavigationRail(
                 selected = currentTab == tab,
                 onClick = { onTabSelected(tab) },
                 icon = { Icon(tab.icon, contentDescription = null) },
-                label = { Text(tab.label) },
+                label = { Text(stringResource(tab.labelRes)) },
             )
         }
     }
@@ -319,7 +322,7 @@ private fun SelectBookPlaceholder() {
         )
         Spacer(Modifier.height(16.dp))
         Text(
-            "Выберите книгу в каталоге",
+            stringResource(R.string.main_select_book),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -358,12 +361,14 @@ private fun ProfileScreen(
             Spacer(Modifier.height(24.dp))
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Сервер", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(R.string.profile_server), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
                     Text(serverUrl)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        if (user.koSyncEnabled) "KOSync включён" else "KOSync выключен на сервере",
+                        stringResource(
+                            if (user.koSyncEnabled) R.string.profile_kosync_enabled else R.string.profile_kosync_disabled,
+                        ),
                         color = if (user.koSyncEnabled) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -380,7 +385,7 @@ private fun ProfileScreen(
                     ),
                 ) {
                     Text(
-                        "Синхронизация позиции станет доступна после включения KOReader Sync в настройках CWNG.",
+                        stringResource(R.string.profile_kosync_enable_hint),
                         modifier = Modifier.padding(16.dp),
                         color = MaterialTheme.colorScheme.onErrorContainer,
                     )
@@ -397,12 +402,12 @@ private fun ProfileScreen(
                 } else {
                     Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Выйти")
+                    Text(stringResource(R.string.profile_logout))
                 }
             }
             Spacer(Modifier.height(20.dp))
             Text(
-                "Caliber Companion Light · 0.1.0",
+                stringResource(R.string.profile_version, "0.1.0"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -411,10 +416,10 @@ private fun ProfileScreen(
     }
 }
 
-private enum class MainTab(val label: String, val icon: ImageVector) {
-    LIBRARY("Библиотека", Icons.AutoMirrored.Filled.LibraryBooks),
-    DISCOVER("Discover", Icons.Filled.Explore),
-    PROFILE("Профиль", Icons.Filled.Person),
+private enum class MainTab(@StringRes val labelRes: Int, val icon: ImageVector) {
+    LIBRARY(R.string.main_library, Icons.AutoMirrored.Filled.LibraryBooks),
+    DISCOVER(R.string.main_discover, Icons.Filled.Explore),
+    PROFILE(R.string.main_profile, Icons.Filled.Person),
 }
 
 private val EXPANDED_WIDTH = 840.dp

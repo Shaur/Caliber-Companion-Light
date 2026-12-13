@@ -3,19 +3,21 @@ package org.home.ccl.core.network
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.home.ccl.R
+import org.home.ccl.core.LocalizedInputException
 
 object ServerUrl {
     fun normalize(raw: String): String {
         val input = raw.trim()
-        require(input.isNotEmpty()) { "Введите адрес сервера" }
+        if (input.isEmpty()) throw LocalizedInputException(R.string.error_server_url_required)
         val withScheme = if ("://" in input) input else "http://$input"
         val url = withScheme.toHttpUrlOrNull()
-            ?: throw IllegalArgumentException("Некорректный адрес сервера")
-        require(url.scheme == "http" || url.scheme == "https") {
-            "Поддерживаются только адреса HTTP и HTTPS"
+            ?: throw LocalizedInputException(R.string.error_server_url_invalid)
+        if (url.scheme != "http" && url.scheme != "https") {
+            throw LocalizedInputException(R.string.error_server_url_scheme)
         }
-        require(url.username.isEmpty() && url.password.isEmpty()) {
-            "Логин и пароль указываются отдельно"
+        if (url.username.isNotEmpty() || url.password.isNotEmpty()) {
+            throw LocalizedInputException(R.string.error_server_url_credentials)
         }
         val path = url.encodedPath.trim('/')
         return url.newBuilder()
@@ -28,7 +30,7 @@ object ServerUrl {
 
     fun resolve(baseUrl: String, value: String): String {
         val resolved = baseUrl.toHttpUrl().resolve(value)
-            ?: throw IllegalArgumentException("Некорректная ссылка на ресурс")
+            ?: throw LocalizedInputException(R.string.error_resource_url_invalid)
         return resolved.toString()
     }
 

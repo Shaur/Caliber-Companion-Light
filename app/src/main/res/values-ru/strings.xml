@@ -1,0 +1,132 @@
+<resources>
+    <string name="app_name">Caliber Companion Light</string>
+
+    <!-- Общее -->
+    <string name="common_back">Назад</string>
+    <string name="common_retry">Повторить</string>
+    <string name="common_refresh">Обновить</string>
+    <string name="common_unknown_error">Неизвестная ошибка</string>
+    <string name="common_invalid_data">Некорректные данные</string>
+    <string name="common_network_error">Не удалось подключиться к серверу</string>
+    <string name="error_http_400">Сервер отклонил запрос. Проверьте адрес и данные</string>
+    <string name="error_http_401">Неверный логин или пароль</string>
+    <string name="error_http_403">Действие запрещено настройками сервера</string>
+    <string name="error_http_404">Ресурс не найден на сервере</string>
+    <string name="error_http_429">Слишком много попыток. Попробуйте позже</string>
+    <string name="error_http_server">Ошибка сервера (%1$d)</string>
+    <string name="error_http_other">Ошибка HTTP %1$d</string>
+
+    <!-- Проверка данных и локальные файлы -->
+    <string name="error_server_url_required">Введите адрес сервера</string>
+    <string name="error_server_url_invalid">Некорректный адрес сервера</string>
+    <string name="error_server_url_scheme">Поддерживаются только адреса HTTP и HTTPS</string>
+    <string name="error_server_url_credentials">Логин и пароль указываются отдельно</string>
+    <string name="error_resource_url_invalid">Некорректная ссылка на ресурс</string>
+    <string name="error_username_required">Введите логин</string>
+    <string name="error_password_required">Введите пароль</string>
+    <string name="error_empty_server_response">Пустой ответ сервера</string>
+    <string name="error_session_expired">Сессия истекла. Войдите снова</string>
+    <string name="error_kosync_login_required">Войдите в аккаунт для KOSync</string>
+    <string name="error_server_not_configured">Сервер не настроен</string>
+    <string name="error_login_required">Войдите в аккаунт</string>
+    <string name="error_kosync_device_unauthorized">KOSync не авторизовал устройство</string>
+    <string name="error_kosync_auth">KOSync: проверьте логин и пароль</string>
+    <string name="error_no_pdf">У книги нет PDF-файла</string>
+    <string name="error_file_delete">Не удалось удалить PDF-файл</string>
+    <string name="error_pdf_invalid_response">Сервер вернул не PDF-файл</string>
+    <string name="error_books_directory">Каталог для книг недоступен</string>
+    <string name="error_pdf_empty">PDF не содержит страниц</string>
+    <string name="error_pdf_download_empty">PDF-файл пуст</string>
+    <string name="error_pdf_not_found">PDF-файл не найден</string>
+
+    <!-- Вход -->
+    <string name="login_subtitle">Клиент Calibre-Web NextGen</string>
+    <string name="login_server_url">Адрес сервера</string>
+    <string name="login_username">Логин</string>
+    <string name="login_password">Пароль</string>
+    <string name="login_password_hide">Скрыть пароль</string>
+    <string name="login_password_show">Показать пароль</string>
+    <string name="login_sign_in">Войти</string>
+    <string name="login_profile_hint">Сервер и учётные данные можно будет изменить в профиле</string>
+
+    <!-- Основная навигация и профиль -->
+    <string name="main_library">Библиотека</string>
+    <string name="main_discover">Discover</string>
+    <string name="main_profile">Профиль</string>
+    <string name="main_select_book">Выберите книгу в каталоге</string>
+    <string name="profile_server">Сервер</string>
+    <string name="profile_kosync_enabled">KOSync включён</string>
+    <string name="profile_kosync_disabled">KOSync выключен на сервере</string>
+    <string name="profile_kosync_enable_hint">Синхронизация позиции станет доступна после включения KOReader Sync в настройках CWNG.</string>
+    <string name="profile_logout">Выйти</string>
+    <string name="profile_version">Caliber Companion Light · %1$s</string>
+
+    <!-- Каталог -->
+    <string name="catalog_search">Поиск по библиотеке</string>
+    <string name="catalog_search_close">Закрыть поиск</string>
+    <string name="catalog_show_grid">Показать сеткой</string>
+    <string name="catalog_show_list">Показать списком</string>
+    <string name="catalog_sort">Сортировка</string>
+    <string name="catalog_sort_newest">Сначала новые</string>
+    <string name="catalog_sort_title">По названию</string>
+    <string name="catalog_sort_author">По автору</string>
+    <string name="reading_in_progress">Читаю</string>
+    <string name="reading_finished">Прочитано</string>
+    <string name="reading_now">Сейчас читаю</string>
+    <string name="catalog_author_unknown">Автор неизвестен</string>
+    <string name="catalog_cover_description">Обложка: %1$s</string>
+    <string name="catalog_empty">В библиотеке пока нет книг</string>
+    <string name="catalog_no_results">Ничего не найдено</string>
+
+    <!-- Карточка книги -->
+    <string name="details_book">Книга</string>
+    <string name="details_load_failed">Не удалось загрузить книгу</string>
+    <string name="details_rating">Рейтинг</string>
+    <string name="details_publication">Публикация</string>
+    <string name="details_date">Дата</string>
+    <string name="details_publisher">Издатель</string>
+    <string name="details_language">Язык</string>
+    <string name="details_tags">Теги</string>
+    <string name="details_description">Описание</string>
+    <string name="details_files">Файлы</string>
+    <string name="details_size_unknown">размер неизвестен</string>
+    <string name="details_series_book">книга %1$s</string>
+    <string name="details_reading">Чтение</string>
+    <string name="details_read_pdf">Читать PDF</string>
+    <string name="details_download_pdf">Скачать PDF</string>
+    <string name="details_delete_file">Удалить файл</string>
+    <string name="details_pdf_downloaded">PDF скачан</string>
+    <string name="details_file_deleted">Файл удалён с устройства</string>
+    <string name="details_on_device">На устройстве: %1$s</string>
+    <string name="details_epub_unavailable">EPUB доступен на сервере. EPUB-reader будет добавлен после PDF.</string>
+    <string name="details_no_supported_format">Для этой книги нет поддерживаемого формата</string>
+    <string name="file_size_gb">%1$.1f ГБ</string>
+    <string name="file_size_mb">%1$.1f МБ</string>
+    <string name="file_size_kb">%1$.1f КБ</string>
+    <string name="file_size_bytes">%1$d Б</string>
+
+    <!-- PDF reader -->
+    <string name="reader_restore_position">Восстанавливаем позицию чтения…</string>
+    <string name="reader_sync_resolving">KOSync: восстановление позиции</string>
+    <string name="reader_sync_synced">KOSync: синхронизировано</string>
+    <string name="reader_sync_pending">KOSync: ожидает синхронизации</string>
+    <string name="reader_sync_unavailable">KOSync: недоступен, позиция сохранена локально</string>
+    <string name="reader_open_failed">Не удалось открыть PDF</string>
+    <string name="reader_return_to_book">Вернуться к книге</string>
+    <string name="reader_first_page">Первая страница</string>
+    <string name="reader_previous_page">Предыдущая страница</string>
+    <string name="reader_next_page">Следующая страница</string>
+    <string name="reader_last_page">Последняя страница</string>
+    <string name="reader_toc">Содержание</string>
+    <string name="reader_pdf_settings">Настройки PDF</string>
+    <string name="reader_reading_mode">Режим чтения</string>
+    <string name="reader_mode_paged">По страницам</string>
+    <string name="reader_mode_continuous">Непрерывно</string>
+    <string name="reader_direction">Направление</string>
+    <string name="reader_direction_ltr">Слева направо</string>
+    <string name="reader_direction_rtl">Справа налево</string>
+    <string name="reader_crop_margins">Обрезать белые поля</string>
+    <string name="reader_crop_description">Границы определяются отдельно для каждой страницы</string>
+    <string name="reader_toc_empty">В документе нет оглавления</string>
+    <string name="reader_page_description">Страница %1$d</string>
+</resources>

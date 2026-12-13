@@ -6,6 +6,8 @@ import kotlinx.serialization.json.Json
 import okhttp3.Credentials
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import org.home.ccl.R
+import org.home.ccl.core.LocalizedException
 import org.home.ccl.data.api.KoSyncApi
 import org.home.ccl.data.api.KoSyncProgressDto
 import org.home.ccl.data.api.KoSyncUpdateRequestDto
@@ -16,7 +18,7 @@ import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
-class KoSyncAuthException(message: String) : IOException(message)
+class KoSyncAuthException(messageRes: Int) : LocalizedException(messageRes)
 
 class KoSyncClient(
     private val sessionManager: SessionManager,
@@ -30,7 +32,7 @@ class KoSyncClient(
         val response = api.authorize(authorization)
         ensureSuccess(response)
         if (!response.body()?.authorized.equals("OK", ignoreCase = true)) {
-            throw KoSyncAuthException("KOSync не авторизовал устройство")
+            throw KoSyncAuthException(R.string.error_kosync_device_unauthorized)
         }
     }
 
@@ -79,7 +81,7 @@ class KoSyncClient(
     private fun ensureSuccess(response: Response<*>) {
         if (response.isSuccessful) return
         if (response.code() == 401 || response.code() == 403) {
-            throw KoSyncAuthException("KOSync: проверьте логин и пароль")
+            throw KoSyncAuthException(R.string.error_kosync_auth)
         }
         throw IOException("KOSync HTTP ${response.code()}")
     }

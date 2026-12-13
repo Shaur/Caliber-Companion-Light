@@ -1,13 +1,14 @@
 package org.home.ccl.data.repository
 
 import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
 import okio.ByteString.Companion.encodeUtf8
 import okio.buffer
 import okio.sink
+import org.home.ccl.R
+import org.home.ccl.core.LocalizedException
 import org.home.ccl.core.network.ServerUrl
 import org.home.ccl.data.auth.SessionManager
 import org.home.ccl.domain.model.BookDetails
@@ -20,7 +21,7 @@ class BookFileRepositoryImpl(
     private val sessionManager: SessionManager,
 ) : BookFileRepository {
     override suspend fun downloadPdf(book: BookDetails): File {
-        val format = requireNotNull(book.pdfFormat) { "У книги нет PDF-файла" }
+        val format = book.pdfFormat ?: throw LocalizedException(R.string.error_no_pdf)
         val target = pdfFile(book.id)
         val body = sessionManager.withSession { api, serverUrl ->
             api.download(ServerUrl.resolve(serverUrl, format.downloadUrl))
@@ -34,7 +35,7 @@ class BookFileRepositoryImpl(
     override suspend fun deleteDownloadedPdf(bookId: Int) = withContext(Dispatchers.IO) {
         val file = pdfFile(bookId)
         if (file.exists() && !file.delete()) {
-            throw IOException("Не удалось удалить PDF-файл")
+            throw LocalizedException(R.string.error_file_delete)
         }
     }
 
@@ -47,16 +48,16 @@ object PdfDownloadWriter {
         body.use { responseBody ->
             val source = responseBody.source()
             if (!source.rangeEquals(0, pdfSignature)) {
-                throw IOException("Сервер вернул не PDF-файл")
+                throw LocalizedException(R.string.error_pdf_invalid_response)
             }
             val directory = target.absoluteFile.parentFile
-                ?: throw IOException("Каталог для книг недоступен")
+                ?: throw LocalizedException(R.string.error_books_directory)
             directory.mkdirs()
             val pending = File.createTempFile("book-", ".part", directory)
             try {
                 pending.sink().buffer().use { it.writeAll(source) }
                 if (pending.length() <= pdfSignature.size.toLong()) {
-                    throw IOException("PDF-файл пуст")
+                    throw LocalizedException(R.string.error_pdf_download_empty)
                 }
                 if (!pending.renameTo(target)) {
                     pending.copyTo(target, overwrite = true)

@@ -63,11 +63,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import org.home.ccl.R
+import org.home.ccl.core.asString
 import org.home.ccl.domain.model.CatalogBook
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,9 +91,10 @@ fun CatalogScreen(
     var searchActive by rememberSaveable(state.mode) { mutableStateOf(false) }
     var sortExpanded by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val errorMessage = state.error?.asString()
 
     LaunchedEffect(state.error) {
-        state.error?.let {
+        errorMessage?.let {
             snackbarHostState.showSnackbar(it)
             onClearError()
         }
@@ -113,12 +117,12 @@ fun CatalogScreen(
                             value = state.query,
                             onValueChange = onQueryChange,
                             modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag("catalogSearch"),
-                            placeholder = { Text("Поиск по библиотеке") },
+                            placeholder = { Text(stringResource(R.string.catalog_search)) },
                             singleLine = true,
                         )
                     } else {
                         Text(
-                            if (state.mode == CatalogMode.LIBRARY) "Библиотека" else "Discover",
+                            stringResource(if (state.mode == CatalogMode.LIBRARY) R.string.main_library else R.string.main_discover),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -130,19 +134,24 @@ fun CatalogScreen(
                             searchActive = false
                             onClearQuery()
                         }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Закрыть поиск")
+                            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.catalog_search_close))
                         }
                     } else {
                         if (state.mode == CatalogMode.LIBRARY) {
                             IconButton(onClick = onToggleLayout) {
                                 Icon(
                                     if (state.listMode) Icons.Filled.GridView else Icons.AutoMirrored.Filled.ViewList,
-                                    contentDescription = if (state.listMode) "Показать сеткой" else "Показать списком",
+                                    contentDescription = stringResource(
+                                        if (state.listMode) R.string.catalog_show_grid else R.string.catalog_show_list,
+                                    ),
                                 )
                             }
                             Box {
                                 IconButton(onClick = { sortExpanded = true }) {
-                                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Сортировка")
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = stringResource(R.string.catalog_sort),
+                                    )
                                 }
                                 DropdownMenu(
                                     expanded = sortExpanded,
@@ -150,7 +159,7 @@ fun CatalogScreen(
                                 ) {
                                     CatalogSort.entries.forEach { sort ->
                                         DropdownMenuItem(
-                                            text = { Text(sort.label) },
+                                            text = { Text(stringResource(sort.labelRes)) },
                                             onClick = {
                                                 onSortSelected(sort)
                                                 sortExpanded = false
@@ -166,7 +175,7 @@ fun CatalogScreen(
                             }
                         }
                         IconButton(onClick = { searchActive = true }) {
-                            Icon(Icons.Filled.Search, contentDescription = "Поиск")
+                            Icon(Icons.Filled.Search, contentDescription = stringResource(R.string.catalog_search))
                         }
                     }
                 },
@@ -326,7 +335,7 @@ private fun BookGridCard(
         Column(Modifier.padding(10.dp)) {
             if (book.inProgress || book.readStatus == "finished") {
                 Text(
-                    text = if (book.inProgress) "Читаю" else "Прочитано",
+                    text = stringResource(if (book.inProgress) R.string.reading_in_progress else R.string.reading_finished),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
@@ -342,7 +351,7 @@ private fun BookGridCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = book.authors.joinToString(", ").ifBlank { "Автор неизвестен" },
+                text = book.authors.joinToString(", ").ifBlank { stringResource(R.string.catalog_author_unknown) },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -405,7 +414,12 @@ private fun BookListCard(
                         AssistChip(onClick = onClick, label = { Text(book.formats.joinToString(" · ")) })
                     }
                     if (book.inProgress) {
-                        item { AssistChip(onClick = onClick, label = { Text("Читаю") }) }
+                        item {
+                            AssistChip(
+                                onClick = onClick,
+                                label = { Text(stringResource(R.string.reading_in_progress)) },
+                            )
+                        }
                     }
                 }
             }
@@ -426,7 +440,7 @@ fun BookCover(
         if (coverUrl != null) {
             AsyncImage(
                 model = coverUrl,
-                contentDescription = "Обложка: $title",
+                contentDescription = stringResource(R.string.catalog_cover_description, title),
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
@@ -455,14 +469,14 @@ private fun EmptyCatalog(
         Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, modifier = Modifier.size(64.dp))
         Spacer(Modifier.height(16.dp))
         Text(
-            text = if (query.isBlank()) "В библиотеке пока нет книг" else "Ничего не найдено",
+            text = stringResource(if (query.isBlank()) R.string.catalog_empty else R.string.catalog_no_results),
             style = MaterialTheme.typography.titleLarge,
         )
         Spacer(Modifier.height(16.dp))
         FilledTonalButton(onClick = onRefresh) {
             Icon(Icons.Filled.Refresh, contentDescription = null)
             Spacer(Modifier.width(8.dp))
-            Text("Обновить")
+            Text(stringResource(R.string.common_refresh))
         }
     }
 }

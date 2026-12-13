@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.home.ccl.R
+import org.home.ccl.core.UiText
 import org.home.ccl.data.local.SettingsStore
 import org.home.ccl.data.sync.InitialReadingProgress
 import org.home.ccl.data.sync.ReadingProgressRepository
@@ -93,7 +95,7 @@ class PdfReaderViewModel(
 
     fun onDocumentOpened(pageCount: Int) {
         if (pageCount <= 0) {
-            onError("PDF не содержит страниц")
+            onError(UiText(R.string.error_pdf_empty))
             return
         }
         _state.update {
@@ -161,7 +163,7 @@ class PdfReaderViewModel(
         }
     }
 
-    fun onError(message: String) {
+    fun onError(message: UiText) {
         _state.update { it.copy(isLoading = false, error = message) }
     }
 
@@ -184,6 +186,6 @@ data class PdfReaderUiState(
     val isLoading: Boolean = true,
     val isPositionResolved: Boolean = false,
     val syncStatus: ReadingSyncStatus = ReadingSyncStatus.RESOLVING,
-    val error: String? = null,
+    val error: UiText? = null,
     val settings: PdfReaderSettings = PdfReaderSettings(),
 )

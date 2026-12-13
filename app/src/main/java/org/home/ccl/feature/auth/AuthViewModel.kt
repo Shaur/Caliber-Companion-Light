@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import org.home.ccl.core.UiText
 import org.home.ccl.core.toUserMessage
 import org.home.ccl.data.auth.SessionManager
 import org.home.ccl.data.local.SettingsStore
@@ -118,7 +119,7 @@ data class AuthUiState(
     val password: String = "",
     val user: UserProfile? = null,
     val isSubmitting: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
 )
 
 enum class AuthStatus {

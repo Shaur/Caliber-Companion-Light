@@ -48,13 +48,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.util.Locale
 import org.home.ccl.domain.model.BookDetails
+import org.home.ccl.R
+import org.home.ccl.core.asString
 import org.home.ccl.feature.catalog.BookCover
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,10 +72,10 @@ fun BookDetailsScreen(
     onClearMessages: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
+    val userMessage = (state.error ?: state.downloadMessage)?.asString()
     LaunchedEffect(state.error, state.downloadMessage) {
-        val message = state.error ?: state.downloadMessage
-        if (message != null) {
-            snackbarHostState.showSnackbar(message)
+        if (userMessage != null) {
+            snackbarHostState.showSnackbar(userMessage)
             onClearMessages()
         }
     }
@@ -89,14 +91,17 @@ fun BookDetailsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        state.book?.title ?: "Книга",
+                        state.book?.title ?: stringResource(R.string.details_book),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
             )
@@ -116,12 +121,12 @@ fun BookDetailsScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text(state.error ?: "Не удалось загрузить книгу")
+                    Text(state.error?.asString() ?: stringResource(R.string.details_load_failed))
                     Spacer(Modifier.height(16.dp))
                     OutlinedButton(onClick = onRetry) {
                         Icon(Icons.Filled.Refresh, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
-                        Text("Повторить")
+                        Text(stringResource(R.string.common_retry))
                     }
                 }
             }
@@ -199,7 +204,7 @@ private fun BookDetailsContent(
             }
             if (book.rating != null && book.rating > 0) {
                 item {
-                    DetailCard(title = "Рейтинг") {
+                    DetailCard(title = stringResource(R.string.details_rating)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             repeat(book.rating / 2) {
                                 Icon(
@@ -216,20 +221,20 @@ private fun BookDetailsContent(
             }
             if (book.publishers.isNotEmpty() || book.languages.isNotEmpty() || book.publicationDate != null) {
                 item {
-                    DetailCard(title = "Публикация") {
-                        book.publicationDate?.take(10)?.let { InfoRow("Дата", it) }
+                    DetailCard(title = stringResource(R.string.details_publication)) {
+                        book.publicationDate?.take(10)?.let { InfoRow(stringResource(R.string.details_date), it) }
                         if (book.publishers.isNotEmpty()) {
-                            InfoRow("Издатель", book.publishers.joinToString(", ") { it.name })
+                            InfoRow(stringResource(R.string.details_publisher), book.publishers.joinToString(", ") { it.name })
                         }
                         if (book.languages.isNotEmpty()) {
-                            InfoRow("Язык", book.languages.joinToString(", ") { it.name })
+                            InfoRow(stringResource(R.string.details_language), book.languages.joinToString(", ") { it.name })
                         }
                     }
                 }
             }
             if (book.tags.isNotEmpty()) {
                 item {
-                    DetailCard(title = "Теги") {
+                    DetailCard(title = stringResource(R.string.details_tags)) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(book.tags, key = { it.id }) { tag ->
                                 AssistChip(onClick = {}, enabled = false, label = { Text(tag.name) })
@@ -240,17 +245,18 @@ private fun BookDetailsContent(
             }
             book.description?.let { description ->
                 item {
-                    DetailCard(title = "Описание") {
+                    DetailCard(title = stringResource(R.string.details_description)) {
                         Text(description, style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
             item {
-                DetailCard(title = "Файлы") {
+                DetailCard(title = stringResource(R.string.details_files)) {
                     book.formats.forEach { format ->
                         InfoRow(
                             label = format.format,
-                            value = format.sizeBytes?.let(::formatFileSize) ?: "размер неизвестен",
+                            value = format.sizeBytes?.let { formatFileSize(it) }
+                                ?: stringResource(R.string.details_size_unknown),
                         )
                     }
                     book.uuid?.let { InfoRow("UUID", it) }
@@ -277,10 +283,13 @@ private fun BookHeading(book: BookDetails, modifier: Modifier = Modifier) {
         )
         book.series?.let { series ->
             Spacer(Modifier.height(10.dp))
+            val seriesIndexLabel = book.seriesIndex?.let {
+                stringResource(R.string.details_series_book, formatIndex(it))
+            }
             Text(
                 text = buildString {
                     append(series.name)
-                    book.seriesIndex?.let { append(" · книга ${formatIndex(it)}") }
+                    seriesIndexLabel?.let { append(" · $it") }
                 },
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.primary,
@@ -289,7 +298,7 @@ private fun BookHeading(book: BookDetails, modifier: Modifier = Modifier) {
         if (book.inProgress || book.readStatus == "finished") {
             Spacer(Modifier.height(10.dp))
             Text(
-                text = if (book.inProgress) "Сейчас читаю" else "Прочитано",
+                text = stringResource(if (book.inProgress) R.string.reading_now else R.string.reading_finished),
                 color = MaterialTheme.colorScheme.primary,
                 style = MaterialTheme.typography.labelLarge,
             )
@@ -309,7 +318,7 @@ private fun DownloadSection(
 ) {
     Card {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
-            Text("Чтение", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.details_reading), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
             val pdf = book.pdfFormat
             when {
@@ -321,7 +330,7 @@ private fun DownloadSection(
                         ) {
                             Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Читать PDF")
+                            Text(stringResource(R.string.details_read_pdf))
                         }
                         Spacer(Modifier.height(8.dp))
                     }
@@ -336,7 +345,7 @@ private fun DownloadSection(
                             } else {
                                 Icon(Icons.Filled.Download, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Скачать PDF")
+                                Text(stringResource(R.string.details_download_pdf))
                             }
                         }
                     } else {
@@ -350,7 +359,7 @@ private fun DownloadSection(
                             } else {
                                 Icon(Icons.Filled.Delete, contentDescription = null)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Удалить файл")
+                                Text(stringResource(R.string.details_delete_file))
                             }
                         }
                     }
@@ -361,7 +370,7 @@ private fun DownloadSection(
                     downloadedPdf?.let {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "На устройстве: ${formatFileSize(it.length())}",
+                            stringResource(R.string.details_on_device, formatFileSize(it.length())),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -370,13 +379,13 @@ private fun DownloadSection(
 
                 book.formats.any { it.format.equals("EPUB", ignoreCase = true) } -> {
                     Text(
-                        "EPUB доступен на сервере. EPUB-reader будет добавлен после PDF.",
+                        stringResource(R.string.details_epub_unavailable),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
 
                 else -> {
-                    Text("Для этой книги нет поддерживаемого формата")
+                    Text(stringResource(R.string.details_no_supported_format))
                 }
             }
         }
@@ -415,9 +424,13 @@ private fun InfoRow(label: String, value: String) {
 private fun formatIndex(value: Double): String =
     if (value % 1.0 == 0.0) value.toInt().toString() else value.toString()
 
+@Composable
 private fun formatFileSize(bytes: Long): String = when {
-    bytes >= 1024L * 1024L * 1024L -> "%.1f ГБ".format(Locale.getDefault(), bytes / (1024.0 * 1024.0 * 1024.0))
-    bytes >= 1024L * 1024L -> "%.1f МБ".format(Locale.getDefault(), bytes / (1024.0 * 1024.0))
-    bytes >= 1024L -> "%.1f КБ".format(Locale.getDefault(), bytes / 1024.0)
-    else -> "$bytes Б"
+    bytes >= 1024L * 1024L * 1024L -> stringResource(
+        R.string.file_size_gb,
+        bytes / (1024.0 * 1024.0 * 1024.0),
+    )
+    bytes >= 1024L * 1024L -> stringResource(R.string.file_size_mb, bytes / (1024.0 * 1024.0))
+    bytes >= 1024L -> stringResource(R.string.file_size_kb, bytes / 1024.0)
+    else -> stringResource(R.string.file_size_bytes, bytes)
 }

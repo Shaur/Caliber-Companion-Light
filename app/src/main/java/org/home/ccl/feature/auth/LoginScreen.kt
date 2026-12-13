@@ -35,12 +35,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.home.ccl.R
+import org.home.ccl.core.asString
 
 @Composable
 fun LoginScreen(
@@ -75,12 +78,12 @@ fun LoginScreen(
                     tint = MaterialTheme.colorScheme.primary,
                 )
                 Text(
-                    text = "Caliber Companion Light",
+                    text = stringResource(R.string.app_name),
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Клиент Calibre-Web NextGen",
+                    text = stringResource(R.string.login_subtitle),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -90,7 +93,7 @@ fun LoginScreen(
                         onServerUrlChange(value.filterNot { it.isWhitespace() })
                     },
                     modifier = Modifier.fillMaxWidth().testTag("serverUrlField"),
-                    label = { Text("Адрес сервера") },
+                    label = { Text(stringResource(R.string.login_server_url)) },
                     placeholder = { Text("http://192.168.1.10:8083") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
@@ -103,7 +106,7 @@ fun LoginScreen(
                     value = state.username,
                     onValueChange = onUsernameChange,
                     modifier = Modifier.fillMaxWidth().testTag("usernameField"),
-                    label = { Text("Логин") },
+                    label = { Text(stringResource(R.string.login_username)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
                 )
@@ -111,7 +114,7 @@ fun LoginScreen(
                     value = state.password,
                     onValueChange = onPasswordChange,
                     modifier = Modifier.fillMaxWidth().testTag("passwordField"),
-                    label = { Text("Пароль") },
+                    label = { Text(stringResource(R.string.login_password)) },
                     singleLine = true,
                     visualTransformation = if (passwordVisible) {
                         VisualTransformation.None
@@ -126,7 +129,9 @@ fun LoginScreen(
                                 } else {
                                     Icons.Filled.Visibility
                                 },
-                                contentDescription = if (passwordVisible) "Скрыть пароль" else "Показать пароль",
+                                contentDescription = stringResource(
+                                    if (passwordVisible) R.string.login_password_hide else R.string.login_password_show,
+                                ),
                             )
                         }
                     },
@@ -143,7 +148,7 @@ fun LoginScreen(
                         ),
                     ) {
                         Text(
-                            text = error,
+                            text = error.asString(),
                             modifier = Modifier.fillMaxWidth().padding(16.dp).testTag("loginError"),
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
@@ -157,11 +162,11 @@ fun LoginScreen(
                     if (state.isSubmitting) {
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     } else {
-                        Text("Войти", modifier = Modifier.padding(vertical = 4.dp))
+                        Text(stringResource(R.string.login_sign_in), modifier = Modifier.padding(vertical = 4.dp))
                     }
                 }
                 Text(
-                    text = "Сервер и учётные данные можно будет изменить в профиле",
+                    text = stringResource(R.string.login_profile_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,

@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
@@ -67,6 +68,8 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.home.ccl.AppContainer
+import org.home.ccl.R
+import org.home.ccl.core.asString
 import org.home.ccl.core.pdf.PdfTableOfContents
 import org.home.ccl.data.sync.ReadingSyncStatus
 import org.home.ccl.domain.model.PdfReaderSettings
@@ -106,6 +109,7 @@ fun PdfReaderScreen(
     var showSettings by remember(destination.file) { mutableStateOf(false) }
     var showToc by remember(destination.file) { mutableStateOf(false) }
     val tocEntries = rememberPdfToc(destination.file, showToc)
+    val errorMessage = state.error?.asString()
 
     ImmersiveReaderEffect()
 
@@ -144,7 +148,10 @@ fun PdfReaderScreen(
                 onError = readerViewModel::onError,
             )
         } else {
-            ReaderError(message = state.error ?: "Неизвестная ошибка", onBack = onBack)
+            ReaderError(
+                message = errorMessage ?: stringResource(R.string.common_unknown_error),
+                onBack = onBack,
+            )
         }
 
         if (showOverlay) {
@@ -155,7 +162,10 @@ fun PdfReaderScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
                     }
                 },
                 actions = {
@@ -250,7 +260,7 @@ private fun ReaderPositionLoading() {
         CircularProgressIndicator()
         Spacer(Modifier.height(12.dp))
         Text(
-            "Восстанавливаем позицию чтения…",
+            stringResource(R.string.reader_restore_position),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -258,15 +268,15 @@ private fun ReaderPositionLoading() {
 
 @Composable
 private fun KoSyncStatusIcon(status: ReadingSyncStatus) {
-    val (icon, description) = when (status) {
-        ReadingSyncStatus.RESOLVING -> Icons.Filled.Sync to "KOSync: восстановление позиции"
-        ReadingSyncStatus.SYNCED -> Icons.Filled.CloudDone to "KOSync: синхронизировано"
-        ReadingSyncStatus.PENDING -> Icons.Filled.CloudUpload to "KOSync: ожидает синхронизации"
-        ReadingSyncStatus.UNAVAILABLE -> Icons.Filled.CloudOff to "KOSync: недоступен, позиция сохранена локально"
+    val (icon, descriptionRes) = when (status) {
+        ReadingSyncStatus.RESOLVING -> Icons.Filled.Sync to R.string.reader_sync_resolving
+        ReadingSyncStatus.SYNCED -> Icons.Filled.CloudDone to R.string.reader_sync_synced
+        ReadingSyncStatus.PENDING -> Icons.Filled.CloudUpload to R.string.reader_sync_pending
+        ReadingSyncStatus.UNAVAILABLE -> Icons.Filled.CloudOff to R.string.reader_sync_unavailable
     }
     Icon(
         imageVector = icon,
-        contentDescription = description,
+        contentDescription = stringResource(descriptionRes),
         modifier = Modifier.padding(end = 4.dp).size(20.dp),
     )
 }
@@ -278,11 +288,11 @@ private fun ReaderError(message: String, onBack: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("Не удалось открыть PDF", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.reader_open_failed), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(12.dp))
         Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onBack) { Text("Вернуться к книге") }
+        Button(onClick = onBack) { Text(stringResource(R.string.reader_return_to_book)) }
     }
 }
 
@@ -306,28 +316,34 @@ private fun PdfReaderBottomBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = { onPageSelected(0) }, enabled = pageIndex > 0) {
-                Icon(Icons.Filled.FirstPage, contentDescription = "Первая страница")
+                Icon(Icons.Filled.FirstPage, contentDescription = stringResource(R.string.reader_first_page))
             }
             IconButton(onClick = { onPageSelected(pageIndex - 1) }, enabled = pageIndex > 0) {
-                Icon(Icons.AutoMirrored.Filled.NavigateBefore, contentDescription = "Предыдущая страница")
+                Icon(
+                    Icons.AutoMirrored.Filled.NavigateBefore,
+                    contentDescription = stringResource(R.string.reader_previous_page),
+                )
             }
             IconButton(
                 onClick = { onPageSelected(pageIndex + 1) },
                 enabled = pageCount > 0 && pageIndex < pageCount - 1,
             ) {
-                Icon(Icons.AutoMirrored.Filled.NavigateNext, contentDescription = "Следующая страница")
+                Icon(
+                    Icons.AutoMirrored.Filled.NavigateNext,
+                    contentDescription = stringResource(R.string.reader_next_page),
+                )
             }
             IconButton(
                 onClick = { onPageSelected(pageCount - 1) },
                 enabled = pageCount > 0 && pageIndex < pageCount - 1,
             ) {
-                Icon(Icons.AutoMirrored.Filled.LastPage, contentDescription = "Последняя страница")
+                Icon(Icons.AutoMirrored.Filled.LastPage, contentDescription = stringResource(R.string.reader_last_page))
             }
             IconButton(onClick = onOpenToc, enabled = pageCount > 0) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Содержание")
+                Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.reader_toc))
             }
             IconButton(onClick = onOpenSettings) {
-                Icon(Icons.Filled.Settings, contentDescription = "Настройки PDF")
+                Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.reader_pdf_settings))
             }
         }
     }
@@ -348,30 +364,30 @@ private fun PdfReaderSettingsPanel(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Text("Режим чтения", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.reader_reading_mode), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !settings.continuousScroll,
                     onClick = { onSettingsChange(settings.copy(continuousScroll = false)) },
-                    label = { Text("По страницам") },
+                    label = { Text(stringResource(R.string.reader_mode_paged)) },
                 )
                 FilterChip(
                     selected = settings.continuousScroll,
                     onClick = { onSettingsChange(settings.copy(continuousScroll = true)) },
-                    label = { Text("Непрерывно") },
+                    label = { Text(stringResource(R.string.reader_mode_continuous)) },
                 )
             }
-            Text("Направление", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.reader_direction), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(
                     selected = !settings.rightToLeft,
                     onClick = { onSettingsChange(settings.copy(rightToLeft = false)) },
-                    label = { Text("Слева направо") },
+                    label = { Text(stringResource(R.string.reader_direction_ltr)) },
                 )
                 FilterChip(
                     selected = settings.rightToLeft,
                     onClick = { onSettingsChange(settings.copy(rightToLeft = true)) },
-                    label = { Text("Справа налево") },
+                    label = { Text(stringResource(R.string.reader_direction_rtl)) },
                 )
             }
             Row(
@@ -379,9 +395,9 @@ private fun PdfReaderSettingsPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Обрезать белые поля", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.reader_crop_margins), style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "Границы определяются отдельно для каждой страницы",
+                        stringResource(R.string.reader_crop_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -451,7 +467,7 @@ private fun PdfTocOverlay(
                         ),
                 )
                 Text(
-                    "Содержание",
+                    stringResource(R.string.reader_toc),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
                 )
@@ -461,7 +477,7 @@ private fun PdfTocOverlay(
                         contentAlignment = Alignment.Center,
                     ) { CircularProgressIndicator() }
                     entries.isEmpty() -> Text(
-                        "В документе нет оглавления",
+                        stringResource(R.string.reader_toc_empty),
                         modifier = Modifier.padding(24.dp),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
