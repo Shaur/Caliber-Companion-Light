@@ -1,32 +1,32 @@
 # CWNG runtime contract
 
-Проверяемый client contract:
+Verified client contract:
 
 - `GET /api/v1/auth/csrf`
-- `POST /api/v1/auth/login` с `X-CSRFToken` и JSON `{username,password,remember}`
+- `POST /api/v1/auth/login` with `X-CSRFToken` and JSON `{username,password,remember}`
 - `GET /api/v1/auth/me`
 - `POST /api/v1/auth/logout`
 - `GET /api/v1/books?page=…&per_page=…&sort=…&search=…&filter=…`
 - `GET /api/v1/books/<book_id>`
-- `GET formats[].download_url` для файла книги
-- `GET cover_url` для обложки
+- `GET formats[].download_url` for a book file
+- `GET cover_url` for the cover
 
-Catalog collection использует `items`, `page`, `per_page`, `total`. Detail response — объект книги без envelope. Относительные URL разрешаются через `HttpUrl.resolve`, чтобы не терять reverse-proxy path там, где сервер возвращает относительный путь.
+The catalog collection uses `items`, `page`, `per_page`, and `total`. The detail response is a book object without an envelope. Relative URLs are resolved through `HttpUrl.resolve` so that reverse-proxy paths are preserved when the server returns a relative path.
 
-PDF принимается только при наличии сигнатуры `%PDF-`; HTML login/error response не сохраняется как книга. Загрузка идёт во временный `.part` файл в каталоге назначения, затем файл переименовывается.
+A PDF is accepted only when it has the `%PDF-` signature; an HTML login/error response is not saved as a book. The download is written to a temporary `.part` file in the destination directory and then renamed.
 
-Проверенный KOSync contract:
+Verified KOSync contract:
 
-- во всех запросах передаются Basic Auth и `Accept: application/vnd.koreader.v1+json`; PUT использует `Content-Type: application/json`;
-- `GET /kosync/users/auth`; успешный ответ содержит `authorized:"OK"`;
+- all requests send Basic Auth and `Accept: application/vnd.koreader.v1+json`; PUT uses `Content-Type: application/json`;
+- `GET /kosync/users/auth`; a successful response contains `authorized:"OK"`;
 - `GET /kosync/syncs/progress/<document>?position_kinds=locator,percentage`;
-- отсутствующий document на pinned CWNG возвращает HTTP 200 с `{}`;
-- `PUT /kosync/syncs/progress` с `document`, one-based `progress`, `percentage`, `device`, `device_id`, `timestamp`;
-- успешная запись должна вернуть `accepted:true`; `accepted:false` обрабатывается как конфликт: повторный GET возвращает surviving position, она сохраняется в Room и снимает `pendingSync`;
-- используется shared KOSync с `device_id` в body, без переключения устройства в private per-device journal;
-- document ID — KOReader `util.partialMD5()` с 12 экспоненциальными 1 KiB samples;
-- локальная позиция сохраняется в Room до попытки сетевой записи, retry выполняет WorkManager.
+- a missing document on the pinned CWNG version returns HTTP 200 with `{}`;
+- `PUT /kosync/syncs/progress` with `document`, one-based `progress`, `percentage`, `device`, `device_id`, and `timestamp`;
+- a successful write must return `accepted:true`; `accepted:false` is handled as a conflict: another GET returns the surviving position, which is saved to Room and clears `pendingSync`;
+- shared KOSync is used with `device_id` in the body, without switching the device to a private per-device journal;
+- the document ID uses KOReader `util.partialMD5()` with 12 exponential 1 KiB samples;
+- the local position is saved to Room before attempting the network write, and WorkManager performs retries.
 
-Следующий contract slice: EPUB formats/download и reader.
+Next contract slice: EPUB formats/download and reader.
 
-При обновлении pinned CWNG image contract tests и runtime-проверки должны быть повторены.
+Contract tests and runtime checks must be repeated after updating the pinned CWNG image.

@@ -1,34 +1,34 @@
 # Caliber Companion Light
 
-Нативный Android-клиент для **Calibre-Web NextGen (CWNG)**. Каталог вдохновлён Calibre Web Companion, PDF reader адаптирован из Inkita. Kavita, OPDS и сторонние серверы не поддерживаются.
+A native Android client for **Calibre-Web NextGen (CWNG)**. The catalog is inspired by Calibre Web Companion, and the PDF reader is adapted from Inkita. Kavita, OPDS, and third-party servers are not supported.
 
-## Текущий vertical slice
+## Current vertical slice
 
-- server URL, логин и пароль;
-- CWNG `/api/v1` auth с CSRF и session cookies;
-- автоматический повторный вход после перезапуска или истечения сессии;
-- библиотека, Discover, поиск, сортировка и серверная пагинация;
-- grid/list и адаптивное число колонок;
-- NavigationBar на компактном экране, NavigationRail на широком;
-- двухпанельный catalog/details на разложенном Fold;
-- карточка книги и потоковое скачивание PDF с проверкой `%PDF-`;
-- PDF reader: paged/continuous, LTR/RTL, per-page crop и оглавление;
-- локальная позиция в Room и обязательная KOSync-синхронизация;
-- русский и английский интерфейс, включая ошибки и accessibility-тексты;
-- offline queue через WorkManager и разрешение конфликтов по timestamp;
-- хранение пароля через Android Keystore (AES/GCM).
+- server URL, username, and password;
+- CWNG `/api/v1` authentication with CSRF and session cookies;
+- automatic sign-in after an app restart or session expiration;
+- library, Discover, search, sorting, and server-side pagination;
+- grid/list layouts with an adaptive column count;
+- NavigationBar on compact screens and NavigationRail on wide screens;
+- two-pane catalog/details layout on an unfolded Fold;
+- book details and streaming PDF downloads with `%PDF-` signature validation;
+- PDF reader: paged/continuous modes, LTR/RTL, per-page cropping, and table of contents;
+- local reading position in Room and integrated KOSync synchronization;
+- Russian and English UI, including errors and accessibility text;
+- offline queue through WorkManager and timestamp-based conflict resolution;
+- password storage with Android Keystore (AES/GCM).
 
-EPUB reader — следующий этап.
+The EPUB reader is the next milestone.
 
-## Технологии
+## Technologies
 
-Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room, DataStore, WorkManager, Coil, coroutines. Рендеринг PDF — `android.graphics.pdf.PdfRenderer`; PDFBox-Android используется только для document outline. Один Gradle-модуль `:app`; разделение по `core`, `data`, `domain` и `feature`.
+Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room, DataStore, WorkManager, Coil, and coroutines. PDF rendering uses `android.graphics.pdf.PdfRenderer`; PDFBox-Android is used only for the document outline. The project has a single Gradle module, `:app`, split into `core`, `data`, `domain`, and `feature` packages.
 
 - `minSdk 28`
 - `targetSdk / compileSdk 37`
-- JDK 17+ (сборка проверяется на JDK 21)
+- JDK 17+ (builds are verified on JDK 21)
 
-## Сборка и тесты
+## Build and tests
 
 ```bash
 ./gradlew assembleDebug testDebugUnitTest
@@ -36,38 +36,38 @@ Kotlin, Jetpack Compose Material 3, Retrofit/OkHttp, kotlinx.serialization, Room
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
-Установка на подключенный эмулятор:
+Install on a connected emulator:
 
 ```bash
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## HTTP и секреты
+## HTTP and secrets
 
-Приложение разрешает HTTP для локальных установок CWNG. Учётные данные не вносятся в репозиторий. Пароль шифруется ключом Android Keystore; cookie живут в памяти процесса и восстанавливаются повторным входом. При использовании HTTP трафик не шифруется транспортом.
+The app permits HTTP for local CWNG installations. Credentials are not committed to the repository. The password is encrypted with an Android Keystore key; cookies live in process memory and are restored by signing in again. HTTP traffic is not encrypted in transit.
 
-## Экраны и Fold
+## Screens and Fold
 
-Порог expanded layout — `840dp`. На широком экране слева остаётся панель каталога шириной `380dp`, справа открывается карточка. На компактном экране карточка занимает экран и закрывается системным Back. Внутри карточки при ширине от `640dp` обложка и заголовок располагаются рядом.
+The expanded layout threshold is `840dp`. On wide screens, a `380dp` catalog pane remains on the left and book details open on the right. On compact screens, details occupy the full screen and are dismissed with system Back. Within book details, the cover and heading are placed side by side at widths of `640dp` and above.
 
-## Локализация
+## Localization
 
-Английский язык находится в базовых `values`-ресурсах и служит fallback, русский — в `values-ru`. Язык следует системным настройкам; на Android 13+ доступен per-app выбор через `localeConfig`. Отдельного переключателя внутри приложения нет.
+English strings live in the base `values` resources and serve as the fallback; Russian strings live in `values-ru`. The language follows the system settings; Android 13+ supports per-app language selection through `localeConfig`. There is no separate in-app language switch.
 
 ## PDF reader
 
-Reader открывает уже скачанный локальный файл. Paged-режим вписывает страницу в доступную область (`ContentScale.Fit`), continuous заполняет ширину экрана. Обрезка белых полей вычисляется и кэшируется отдельно для каждой страницы; если probe не удался, используется исходная страница. Все обращения к не-thread-safe `PdfRenderer` сериализуются одной блокировкой, включая закрытие документа.
+The reader opens an already downloaded local file. Paged mode fits each page into the available area (`ContentScale.Fit`), while continuous mode fills the screen width. White-margin cropping is calculated and cached separately for each page; if probing fails, the original page is used. All access to the non-thread-safe `PdfRenderer`, including document closure, is serialized with a single lock.
 
-В continuous начальная прокрутка завершается до подписки на visible-page callbacks, а первый echo пропускается. До показа viewer разрешается local/remote позиция; начальный render только завершает позиционирование и не создаёт KOSync update.
+In continuous mode, initial scrolling finishes before visible-page callbacks are subscribed, and the first echo is skipped. The local/remote position is resolved before the viewer is shown; the initial render only completes positioning and does not create a KOSync update.
 
 ## KOSync
 
-Document ID — актуальный KOReader `util.partialMD5()`: до 12 сэмплов по 1024 байта на offsets `0, 1024, 4096, …, 1024·4^i`. PDF locator на сервере one-based, локально Room хранит zero-based page index; процент передаётся отдельно в диапазоне `0..1`.
+The document ID uses KOReader's current `util.partialMD5()` algorithm: up to 12 samples of 1024 bytes at offsets `0, 1024, 4096, …, 1024·4^i`. The PDF locator is one-based on the server, while Room stores a zero-based page index locally; the percentage is sent separately in the `0..1` range.
 
-При открытии выбирается более новая local/remote revision. Pending local выигрывает равный timestamp, а локальные timestamp монотонны для каждой книги, поэтому быстрые переходы внутри одной секунды не теряются. Изменения сначала сохраняются в Room, затем WorkManager с Connectivity constraint и exponential backoff выполняет PUT. `accepted:false` считается конфликтом, даже если HTTP status 200.
+On opening, the newer local/remote revision is selected. Pending local progress wins an equal timestamp, and local timestamps are monotonic for each book, so rapid transitions within one second are not lost. Changes are saved to Room first, then WorkManager performs the PUT with a Connectivity constraint and exponential backoff. `accepted:false` is treated as a conflict even with HTTP status 200.
 
-Пароль для Basic Auth читается из Keystore только на время запроса. Используется shared KOSync без private per-device journal. CWNG может отклонить cross-device update с меньшим процентом; при `accepted:false` surviving server position становится локальной. Статус в reader показывает synced/pending/unavailable; сетевая ошибка не мешает открыть локальный PDF.
+The Basic Auth password is read from Keystore only for the duration of a request. Shared KOSync is used without a private per-device journal. CWNG may reject a cross-device update with a lower percentage; on `accepted:false`, the surviving server position becomes the local one. The reader status shows synced/pending/unavailable; a network error does not prevent opening a local PDF.
 
-## Лицензия
+## License
 
-Apache-2.0. См. `LICENSE` и `NOTICE`.
+Apache-2.0. See `LICENSE` and `NOTICE`.
