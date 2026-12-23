@@ -67,11 +67,11 @@ English strings live in the base `values` resources and serve as the fallback; R
 
 ## Reader chrome
 
-Both readers present the same fullscreen interface: system bars are hidden, and a tap on the content toggles the shared chrome — a top bar with back navigation, the title, the sync status, and table-of-contents/settings actions, plus a bottom bar with reading progress, the sync status, and the position label (PDF pages, EPUB percent).
+Both readers present the same fullscreen interface: system bars are hidden, edge tap zones turn pages (flipped for right-to-left books), a tap in the middle toggles the shared chrome — a top bar with back navigation, the title, the sync status, and table-of-contents/settings actions, plus a bottom bar with reading progress, the sync status, and the position label (PDF pages, EPUB percent).
 
 ## PDF reader
 
-The reader opens an already downloaded local file. Paged mode fits each page into the available area (`ContentScale.Fit`), while continuous mode fills the screen width. White-margin cropping is calculated and cached separately for each page; if probing fails, the original page is used. All access to the non-thread-safe `PdfRenderer`, including document closure, is serialized with a single lock.
+The reader opens an already downloaded local file. Paged mode fits each page into the available area (`ContentScale.Fit`) inside a swipe pager, while continuous mode fills the screen width. Neighbor pages are pre-rendered into a bounded bitmap cache, so page turns show the next page without flashing. White-margin cropping is calculated and cached separately for each page; if probing fails, the original page is used. All access to the non-thread-safe `PdfRenderer`, including document closure, is serialized with a single lock.
 
 In continuous mode, initial scrolling finishes before visible-page callbacks are subscribed, and the first echo is skipped. The local/remote position is resolved before the viewer is shown; the initial render only completes positioning and does not create a KOSync update.
 

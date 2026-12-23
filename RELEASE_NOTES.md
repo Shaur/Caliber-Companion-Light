@@ -1,9 +1,10 @@
-# Caliber Companion Light 1.3.0
+# Caliber Companion Light 1.4.0
 
-## Library read-status filters
+## PDF page-turn tap zones and flicker-free paging
 
-- The Library tab gains server-side filter chips: All / Reading now / Unread / Finished (`GET /api/v1/books?filter=in_progress|unread|read`). The selection persists across app restarts.
-- The Discover tab is removed. Its unique value (a random unread sample) is covered by the Unread filter; the random-roulette view remains available in the CWNG web interface, where its source (whole library / shelf / smart shelf) is configurable. Search and sorting were ignored by the server in that mode anyway.
-- Navigation is now Library / Shelves / Profile.
+- Paged mode now uses edge tap zones, like comic readers: tap the right edge for the next page, the left edge for the previous one (zones flip for right-to-left books), and the center toggles the reader controls.
+- Page turning is now a pager with an animated swipe instead of an instant jump.
+- Rendered pages are kept in a bounded LRU bitmap cache and the neighboring pages are pre-rendered ahead of time, so turning a page shows the next page immediately instead of a spinner flash. Continuous mode shares the same cache and prefetches the page below the visible one.
+- New instrumented tests cover the tap zones and page reporting; they render a generated three-page PDF and need no account.
 
-**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.2.0...v1.3.0
+**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.3.0...v1.4.0
