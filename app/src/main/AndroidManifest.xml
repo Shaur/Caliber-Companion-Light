@@ -13,8 +13,13 @@
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@style/Theme.CCL">
+        <!-- The reader keeps its WebView alive through rotations, folds, and
+             dark/light switches: Readium re-paginates on resize, while an
+             Activity recreation would have to rebuild the navigator and was
+             unreliable across devices (blank page after rotation). -->
         <activity
             android:name=".feature.reader.epub.EpubReaderActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|keyboard|keyboardHidden|navigation"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity

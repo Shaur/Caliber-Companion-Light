@@ -134,7 +134,10 @@ class EpubReaderViewModel(
     }
 
     fun updateSettings(settings: EpubReaderSettings) {
-        _state.value.session?.preferences = settings.toReadiumPreferences()
+        _state.value.session?.let { session ->
+            session.preferences = settings.toReadiumPreferences()
+            session.font = settings.font
+        }
         _state.update { it.copy(settings = settings) }
         viewModelScope.launch {
             settingsStore.saveEpubReaderSettings(settings)

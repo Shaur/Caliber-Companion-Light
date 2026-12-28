@@ -3,6 +3,7 @@
 package org.home.ccl.data.epub
 
 import android.content.Context
+import android.util.Log
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,9 @@ import org.json.JSONObject
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
 import org.readium.r2.navigator.epub.EpubNavigatorFactory
 import org.readium.r2.navigator.epub.EpubPreferences
+import org.readium.r2.navigator.epub.css.Length
+import org.readium.r2.navigator.epub.css.RsProperties
+import org.readium.r2.navigator.epub.css.ColCount as ReadiumColCount
 import org.readium.r2.shared.publication.Locator
 import org.readium.r2.shared.publication.Publication
 import org.readium.r2.shared.publication.services.positions
@@ -25,6 +29,7 @@ import org.readium.r2.shared.util.asset.AssetRetriever
 import org.readium.r2.shared.util.http.DefaultHttpClient
 import org.readium.r2.streamer.PublicationOpener
 import org.readium.r2.streamer.parser.DefaultPublicationParser
+import org.home.ccl.domain.model.EpubFont
 import org.readium.r2.navigator.preferences.Theme as ReadiumTheme
 
 class EpubReaderRepository(
@@ -53,6 +58,7 @@ class EpubReaderRepository(
         val key = EpubReaderSessionKey(accountKey, bookId, file.absolutePath)
         activeSession?.takeIf { it.key == key }?.let { session ->
             session.preferences = settings.toReadiumPreferences()
+            session.font = settings.font
             return@withLock session
         }
 
@@ -62,7 +68,19 @@ class EpubReaderRepository(
             val asset = assetRetriever.retrieve(file).getOrNull()
                 ?: throw LocalizedException(R.string.error_epub_open)
             try {
-                val publication = publicationOpener.open(asset, allowUserInteraction = false).getOrNull()
+                // The Bionic Reading flag must exist before the publication is built,
+                // because the container wrapper reads it on every resource access.
+                val font = FontSetting(settings.font)
+                val publication = publicationOpener
+                    .open(
+                        asset,
+                        allowUserInteraction = false,
+                        onCreatePublication = {
+                            withBionicReading { font.value == EpubFont.BIONIC }
+                        },
+                    )
+                    .onFailure { error -> Log.w(TAG, "EPUB could not be opened: $error") }
+                    .getOrNull()
                     ?: throw LocalizedException(R.string.error_epub_open)
                 val initialLocator = locatorJson?.let(::parseLocator)
                     ?: restorePercentage?.let { nearestLocator(publication, it) }
@@ -72,6 +90,7 @@ class EpubReaderRepository(
                     publication = publication,
                     initialLocator = initialLocator,
                     preferences = settings.toReadiumPreferences(),
+                    fontSetting = font,
                 ).also { activeSession = it }
             } catch (error: CancellationException) {
                 asset.close()
@@ -79,6 +98,7 @@ class EpubReaderRepository(
             } catch (error: Exception) {
                 asset.close()
                 if (error is LocalizedException) throw error
+                Log.w(TAG, "EPUB could not be opened", error)
                 throw LocalizedException(R.string.error_epub_open)
             }
         }
@@ -123,18 +143,47 @@ class EpubReaderSession(
     val publication: Publication,
     @Volatile var initialLocator: Locator?,
     @Volatile var preferences: EpubPreferences,
+    private val fontSetting: FontSetting,
 ) {
+    /** Current font choice; BIONIC is applied by the container wrapper on the next resource read. */
+    var font: EpubFont
+        get() = fontSetting.value
+        set(value) {
+            fontSetting.value = value
+        }
+
     @Volatile
     private var closed = false
 
+    /**
+     * Builds the navigator factory for this session.
+     *
+     * Column count and line length go through [RsProperties], not preferences:
+     * Readium honours the user's column preference only above a `60em` media
+     * threshold, so an unfolded Fold (~850 CSS px) silently fell back to one
+     * column. RS properties are injected inline with `!important` and take
+     * effect on any screen. The column width must be set as well: with both
+     * count and width present a browser lays out `min(count, width/column-width)`
+     * columns, and Readium's 45em floor fits only once into an unfolded Fold.
+     * The line length is lifted so that the body fills the column; page
+     * margins are then controlled solely by the margin presets, in pixels,
+     * independent of the font size.
+     */
     fun createFragmentFactory(
         listener: EpubNavigatorFragment.Listener,
+        columns: ReadiumColCount,
     ) = EpubNavigatorFactory(publication).createFragmentFactory(
         initialLocator = initialLocator,
         paginationListener = null,
         initialPreferences = preferences,
         listener = listener,
-        configuration = EpubNavigatorFragment.Configuration(),
+        configuration = EpubNavigatorFragment.Configuration(
+            readiumCssRsProperties = RsProperties(
+                colCount = columns,
+                colWidth = Length.Px(COLUMN_MIN_WIDTH_PX),
+                maxLineLength = Length.Rem(UNRESTRICTED_LINE_LENGTH_REM),
+            ),
+        ),
     )
 
     fun close() {
@@ -148,9 +197,22 @@ class EpubReaderSession(
 fun EpubReaderSettings.toReadiumPreferences(): EpubPreferences = EpubPreferences(
     scroll = continuousScroll,
     fontSize = fontSize,
+    // Readium ignores lineHeight while publisher styles are on, so an explicit
+    // line height implies overriding them; null keeps the publisher's value.
+    lineHeight = lineHeight,
+    publisherStyles = lineHeight == null,
+    pageMargins = pageMargins,
     theme = when (theme) {
         EpubReaderTheme.LIGHT -> ReadiumTheme.LIGHT
         EpubReaderTheme.DARK -> ReadiumTheme.DARK
         EpubReaderTheme.SEPIA -> ReadiumTheme.SEPIA
     },
 )
+
+private const val TAG = "EpubReader"
+
+/** Larger than any Android screen at any supported font size: effectively "no line length cap". */
+internal const val UNRESTRICTED_LINE_LENGTH_REM = 200.0
+
+/** Narrowest column Readium may lay out; two of them fit an unfolded Fold (~850 dp). */
+internal const val COLUMN_MIN_WIDTH_PX = 320.0

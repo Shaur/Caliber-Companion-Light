@@ -21,9 +21,71 @@ data class PdfReaderSettings(
 
 data class EpubReaderSettings(
     val continuousScroll: Boolean = false,
-    val fontSize: Double = 1.0,
+    val font: EpubFont = EpubFont.PUBLISHER,
+    val fontSize: Double = EpubTypography.FONT_SIZE_DEFAULT,
+    val lineHeight: Double? = null,
+    val pageMargins: Double = EpubTypography.PAGE_MARGINS_DEFAULT,
+    val columnCount: EpubColumnCount = EpubColumnCount.AUTO,
     val theme: EpubReaderTheme = EpubReaderTheme.LIGHT,
 )
+
+/** Text font choice; PUBLISHER keeps the book's own typography. */
+enum class EpubFont {
+    PUBLISHER,
+    /** [org.home.ccl.core.epub.BionicReading]: bold first half of each word. */
+    BIONIC,
+}
+
+/** Layout column preference; see [resolveEpubColumns] for what AUTO means. */
+enum class EpubColumnCount {
+    AUTO,
+    ONE,
+    TWO,
+}
+
+/** Resolves [EpubColumnCount] into a concrete column count for a given window. */
+object EpubColumns {
+    const val TWO_COLUMN_MIN_WIDTH_DP = 700
+    const val TWO_COLUMN_MIN_HEIGHT_DP = 500
+
+    /**
+     * AUTO renders two columns whenever the window is wide and tall enough for
+     * two readable columns. Orientation is deliberately not a factor: an
+     * unfolded Fold (~850x880 dp) is reported as portrait although it reads
+     * like an open book. Readium's own auto switches at 60em (~960 px) in
+     * landscape only, which never matches such a screen.
+     */
+    fun resolve(setting: EpubColumnCount, widthDp: Int, heightDp: Int): Int = when (setting) {
+        EpubColumnCount.ONE -> 1
+        EpubColumnCount.TWO -> 2
+        EpubColumnCount.AUTO -> if (widthDp >= TWO_COLUMN_MIN_WIDTH_DP && heightDp >= TWO_COLUMN_MIN_HEIGHT_DP) 2 else 1
+    }
+}
+
+/**
+ * Typography ranges mirror Readium's EpubPreferencesEditor (3.4.0) so the
+ * sliders and presets never submit unsupported values. Line height only
+ * takes effect when publisher styles are overridden, see
+ * [EpubReaderSettings.overridesPublisherStyles].
+ */
+object EpubTypography {
+    const val FONT_SIZE_MIN = 0.5
+    const val FONT_SIZE_MAX = 3.0
+    const val FONT_SIZE_DEFAULT = 1.0
+    const val FONT_SIZE_STEP = 0.05
+
+    const val PAGE_MARGINS_MIN = 0.0
+    const val PAGE_MARGINS_MAX = 4.0
+    const val PAGE_MARGINS_DEFAULT = 1.0
+
+    const val LINE_HEIGHT_MIN = 1.0
+    const val LINE_HEIGHT_MAX = 2.0
+    const val LINE_HEIGHT_DEFAULT = 1.2
+
+    val FONT_SIZE_PRESETS = listOf(0.85, 1.0, 1.25, 1.5)
+    val PAGE_MARGIN_PRESETS = listOf(0.5, 1.0, 2.0)
+    val LINE_HEIGHT_PRESETS = listOf(1.1, 1.3, 1.5)
+}
 
 enum class EpubReaderTheme {
     LIGHT,

@@ -5,13 +5,19 @@ package org.home.ccl.feature.reader.epub
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.widget.FrameLayout
 import android.os.Bundle
-import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +30,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -49,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,26 +66,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
+import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
+import androidx.fragment.app.commitNow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.io.File
+import java.util.Locale
 import kotlin.math.roundToInt
 import org.home.ccl.CclApplication
 import org.home.ccl.R
+import org.home.ccl.core.UiText
 import org.home.ccl.core.asString
 import org.home.ccl.data.epub.EpubReaderSession
 import org.home.ccl.data.epub.toReadiumPreferences
 import org.home.ccl.domain.model.EpubReaderSettings
+import org.home.ccl.domain.model.EpubColumnCount
+import org.home.ccl.domain.model.EpubColumns
+import org.home.ccl.domain.model.EpubFont
 import org.home.ccl.domain.model.EpubReaderTheme
+import org.home.ccl.domain.model.EpubTypography
 import org.home.ccl.feature.reader.common.ReaderBottomBar
 import org.home.ccl.feature.reader.common.ReaderImmersiveEffect
 import org.home.ccl.feature.reader.common.ReaderTopBar
@@ -83,6 +103,7 @@ import org.home.ccl.ui.theme.CclTheme
 import org.home.ccl.ui.KoSyncStatusIcon
 import org.home.ccl.ui.viewModelFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
+import org.readium.r2.navigator.epub.css.ColCount as ReadiumColCount
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
@@ -103,6 +124,9 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     private var restoredSession: EpubReaderSession? = null
     private var navigator by mutableStateOf<EpubNavigatorFragment?>(null)
 
+    /** Font and columns the current navigator instance was created for; drives recreation. */
+    private var navigatorLayout: Pair<EpubFont, ReadiumColCount>? = null
+
     private val viewModel: EpubReaderViewModel by viewModels {
         viewModelFactory {
             EpubReaderViewModel(
@@ -117,10 +141,28 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         }
     }
 
+    /**
+     * A tap in the middle of the page toggles the controls; taps near the
+     * left and right edges are left to [DirectionalNavigationAdapter], which
+     * turns pages there. The edge size matches the adapter's own rule, so the
+     * two never act on the same tap. Toggling on every tap made every second
+     * page turn reveal the controls.
+     */
     private val tapInputListener = object : InputListener {
         override fun onTap(event: TapEvent): Boolean {
+            val navigator = navigator ?: return false
+            val view = navigator.publicationView
+            val width = view.width.toDouble()
+            if (width <= 0.0) return false
+            if (navigator.overflow.value.scroll) {
+                viewModel.toggleControls()
+                return true
+            }
+            val edgeSize = maxOf(TAP_EDGE_MIN_PX, TAP_EDGE_FRACTION * width)
+            val inCenter = event.point.x in edgeSize..(width - edgeSize)
+            if (!inCenter) return false
             viewModel.toggleControls()
-            return false
+            return true
         }
     }
 
@@ -147,15 +189,55 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         }
     }
 
+    /**
+     * Whether a navigator instance is already attached or FragmentManager is
+     * about to restore one from [savedInstanceState]. Attaching a fresh
+     * fragment in that window would replace the restored navigator and leave
+     * the reader blank after a rotation, so this must be checked only after
+     * [super.onCreate] has restored the fragment state.
+     */
+    private fun hasNavigatorInstance(): Boolean =
+        navigator != null || supportFragmentManager.findFragmentByTag(NAVIGATOR_TAG) != null
+
+    private lateinit var navigatorContainer: FragmentContainerView
+    private lateinit var stateOverlay: ComposeView
+    private lateinit var topOverlay: ComposeView
+    private lateinit var bottomOverlay: ComposeView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         app = application as CclApplication
         restoredSession = app.container.epubReaderRepository.activeSession?.takeIf { session ->
             session.key.bookId == bookId && session.key.filePath == bookFile.path
         }
         restoredSession?.let { session ->
-            supportFragmentManager.fragmentFactory = session.createFragmentFactory(this)
+            navigatorLayout = currentLayoutKey()
+            supportFragmentManager.fragmentFactory = session.createFragmentFactory(this, currentColumns())
         }
         supportFragmentManager.registerFragmentLifecycleCallbacks(fragmentCallbacks, false)
+
+        // The navigator container must exist before FragmentManager restores
+        // fragments in super.onCreate()/onStart(). Creating it lazily from
+        // Compose (after the first frame) left the restored navigator without
+        // a view, which showed a blank page after every rotation.
+        val root = FrameLayout(this)
+        navigatorContainer = FragmentContainerView(this).apply { id = R.id.epub_navigator_container }
+        root.addView(navigatorContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        // Compose layers sit above the navigator only while visible, so swipes
+        // and edge taps reach the WebView underneath whenever controls are hidden.
+        stateOverlay = ComposeView(this)
+        root.addView(stateOverlay, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        topOverlay = ComposeView(this)
+        root.addView(
+            topOverlay,
+            FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP),
+        )
+        bottomOverlay = ComposeView(this)
+        root.addView(
+            bottomOverlay,
+            FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM),
+        )
+        setContentView(root)
+
         super.onCreate(if (restoredSession == null) null else savedInstanceState)
         enableEdgeToEdge()
 
@@ -168,8 +250,10 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     }
 
     private fun renderContent() {
-        setContent {
+        // Reader logic that must survive independently of the visible chrome.
+        stateOverlay.setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
+            ReaderImmersiveEffect()
 
             LaunchedEffect(state.session) {
                 state.session?.let(::attachNavigator)
@@ -179,24 +263,78 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
                     navigator?.submitPreferences(state.settings.toReadiumPreferences())
                 }
             }
+            // Bionic Reading is applied at the resource level and columns through
+            // the navigator configuration, so switching either requires a fresh
+            // navigator built from the same session; the current locator is
+            // preserved across the swap. The window size is part of the key:
+            // the activity is not recreated on rotation or fold, so a change of
+            // the effective column count must be applied here as well.
+            val configuration = LocalConfiguration.current
+            LaunchedEffect(
+                state.session,
+                state.settings.font,
+                state.settings.columnCount,
+                configuration.screenWidthDp,
+                configuration.screenHeightDp,
+            ) {
+                val session = state.session ?: return@LaunchedEffect
+                val current = navigator
+                val layout = currentLayoutKey()
+                if (current != null && navigatorLayout != layout) {
+                    session.initialLocator = current.currentLocator.value
+                    replaceNavigator(session)
+                }
+            }
             LaunchedEffect(navigator) {
                 navigator?.currentLocator?.collect { locator ->
                     viewModel.onLocatorChanged(locator)
                 }
             }
 
+            val error = state.error
+            val loading = error == null && (state.isLoading || state.session == null || navigator == null)
+            // The full-screen layer would swallow touches meant for the navigator,
+            // so it is only visible while it actually shows something.
+            ToggleHostVisibility(enabled = error != null || loading)
+
             CclTheme {
-                EpubReaderScreen(
+                EpubStateOverlay(
+                    error = error,
+                    loading = loading,
+                    onRetry = viewModel::open,
+                    onBack = ::finish,
+                )
+            }
+        }
+
+        topOverlay.setContent {
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            val visible = state.controlsVisible && state.session != null
+            ToggleHostVisibility(enabled = visible)
+            CclTheme {
+                EpubTopOverlay(
+                    visible = visible,
                     title = viewModel.bookTitle,
                     state = state,
-                    navigator = navigator,
                     onBack = ::finish,
-                    onRetry = viewModel::open,
                     onShowTableOfContents = { viewModel.showTableOfContents(true) },
-                    onDismissTableOfContents = { viewModel.showTableOfContents(false) },
                     onShowSettings = { viewModel.showSettings(true) },
-                    onDismissSettings = { viewModel.showSettings(false) },
+                )
+            }
+        }
+
+        bottomOverlay.setContent {
+            val state by viewModel.state.collectAsStateWithLifecycle()
+            val visible = state.controlsVisible && state.session != null
+            val sheetOpen = state.showSettings || state.showTableOfContents
+            ToggleHostVisibility(enabled = visible || sheetOpen)
+            CclTheme {
+                EpubBottomOverlay(
+                    visible = visible,
+                    state = state,
                     onTocLink = { link -> navigator?.go(link, true) },
+                    onDismissTableOfContents = { viewModel.showTableOfContents(false) },
+                    onDismissSettings = { viewModel.showSettings(false) },
                     onSettingsChange = viewModel::updateSettings,
                 )
             }
@@ -204,13 +342,48 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     }
 
     private fun attachNavigator(session: EpubReaderSession) {
-        if (supportFragmentManager.findFragmentByTag(NAVIGATOR_TAG) != null) return
-        supportFragmentManager.fragmentFactory = session.createFragmentFactory(this)
+        if (hasNavigatorInstance()) return
+        navigatorLayout = currentLayoutKey()
+        Log.d(
+            "EpubLayout",
+            "attach: setting=${viewModel.state.value.settings.columnCount} columns=${currentColumns()} " +
+                "config=${resources.configuration.screenWidthDp}x${resources.configuration.screenHeightDp}",
+        )
+        supportFragmentManager.fragmentFactory = session.createFragmentFactory(this, currentColumns())
         val fragment = supportFragmentManager.fragmentFactory.instantiate(
             classLoader,
             EpubNavigatorFragment::class.java.name,
         )
-        supportFragmentManager.commit {
+        supportFragmentManager.commitNow {
+            setReorderingAllowed(true)
+            replace(R.id.epub_navigator_container, fragment, NAVIGATOR_TAG)
+        }
+    }
+
+    /** What the current navigator must be built with: font plus effective columns. */
+    private fun currentLayoutKey(): Pair<EpubFont, ReadiumColCount> =
+        viewModel.state.value.settings.font to currentColumns()
+
+    /** Resolves the column setting for this window; see [EpubColumns.resolve]. */
+    private fun currentColumns(): ReadiumColCount {
+        val config = resources.configuration
+        val count = EpubColumns.resolve(
+            setting = viewModel.state.value.settings.columnCount,
+            widthDp = config.screenWidthDp,
+            heightDp = config.screenHeightDp,
+        )
+        return if (count == 2) ReadiumColCount.TWO else ReadiumColCount.ONE
+    }
+
+    /** Swaps the navigator for a new instance of the same session in one transaction. */
+    private fun replaceNavigator(session: EpubReaderSession) {
+        navigatorLayout = currentLayoutKey()
+        supportFragmentManager.fragmentFactory = session.createFragmentFactory(this, currentColumns())
+        val fragment = supportFragmentManager.fragmentFactory.instantiate(
+            classLoader,
+            EpubNavigatorFragment::class.java.name,
+        )
+        supportFragmentManager.commitNow {
             setReorderingAllowed(true)
             replace(R.id.epub_navigator_container, fragment, NAVIGATOR_TAG)
         }
@@ -225,7 +398,10 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        // Prefer the navigator's live locator; the ViewModel's copy is the
+        // fallback when the fragment is not attached at this moment.
         val currentLocator = navigator?.currentLocator?.value
+            ?: viewModel.state.value.locator
         if (currentLocator != null && ::app.isInitialized) {
             app.container.epubReaderRepository.activeSession?.initialLocator = currentLocator
         }
@@ -244,58 +420,48 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     }
 
     companion object {
+        private const val TAP_EDGE_MIN_PX = 80.0
+        private const val TAP_EDGE_FRACTION = 0.3
         private const val EXTRA_BOOK_ID = "book_id"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_FILE_PATH = "file_path"
         private const val NAVIGATOR_TAG = "epub_navigator"
 
+        fun intent(context: Context, bookId: Int, title: String, file: File): Intent =
+            Intent(context, EpubReaderActivity::class.java)
+                .putExtra(EXTRA_BOOK_ID, bookId)
+                .putExtra(EXTRA_TITLE, title)
+                .putExtra(EXTRA_FILE_PATH, file.absolutePath)
+
         fun start(context: Context, bookId: Int, title: String, file: File) {
-            context.startActivity(
-                Intent(context, EpubReaderActivity::class.java)
-                    .putExtra(EXTRA_BOOK_ID, bookId)
-                    .putExtra(EXTRA_TITLE, title)
-                    .putExtra(EXTRA_FILE_PATH, file.absolutePath),
-            )
+            context.startActivity(intent(context, bookId, title, file))
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Shows or hides the Android [ComposeView] hosting the current composition.
+ * Hidden hosts do not intercept touches, so gestures fall through to the
+ * navigator underneath.
+ */
 @Composable
-private fun EpubReaderScreen(
-    title: String,
-    state: EpubReaderUiState,
-    navigator: EpubNavigatorFragment?,
-    onBack: () -> Unit,
+private fun ToggleHostVisibility(enabled: Boolean) {
+    val composeView = LocalView.current.parent as? View
+    DisposableEffect(composeView, enabled) {
+        composeView?.isVisible = enabled
+        onDispose { }
+    }
+}
+
+/** Full-screen layer: opening indicator or an open error. Empty while reading. */
+@Composable
+private fun EpubStateOverlay(
+    error: UiText?,
+    loading: Boolean,
     onRetry: () -> Unit,
-    onShowTableOfContents: () -> Unit,
-    onDismissTableOfContents: () -> Unit,
-    onShowSettings: () -> Unit,
-    onDismissSettings: () -> Unit,
-    onTocLink: (Link) -> Unit,
-    onSettingsChange: (EpubReaderSettings) -> Unit,
+    onBack: () -> Unit,
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("epubReader"),
-    ) {
-        ReaderImmersiveEffect()
-
-        if (state.session != null) {
-            AndroidView(
-                factory = { context ->
-                    FragmentContainerView(context).apply {
-                        id = R.id.epub_navigator_container
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag("epubNavigator"),
-            )
-        }
-
-        val error = state.error
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (error != null) {
             Column(
                 modifier = Modifier
@@ -312,7 +478,7 @@ private fun EpubReaderScreen(
                     Text(stringResource(R.string.common_back))
                 }
             }
-        } else if (state.isLoading || state.session == null || navigator == null) {
+        } else if (loading) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -322,43 +488,49 @@ private fun EpubReaderScreen(
                 Text(stringResource(R.string.reader_epub_opening))
             }
         }
+    }
+}
 
-        AnimatedVisibility(
-            visible = state.controlsVisible && state.session != null,
-            modifier = Modifier.align(Alignment.TopCenter),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            ReaderTopBar(
-                title = title,
-                subtitle = state.locator?.title,
-                syncStatus = state.syncStatus,
-                tocEnabled = true,
-                tocDescriptionRes = R.string.reader_toc,
-                settingsDescriptionRes = R.string.reader_epub_settings,
-                onBack = onBack,
-                onOpenToc = onShowTableOfContents,
-                onOpenSettings = onShowSettings,
-            )
-        }
+@Composable
+private fun EpubTopOverlay(
+    visible: Boolean,
+    title: String,
+    state: EpubReaderUiState,
+    onBack: () -> Unit,
+    onShowTableOfContents: () -> Unit,
+    onShowSettings: () -> Unit,
+) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        ReaderTopBar(
+            title = title,
+            subtitle = state.locator?.title,
+            syncStatus = state.syncStatus,
+            tocEnabled = true,
+            tocDescriptionRes = R.string.reader_toc,
+            settingsDescriptionRes = R.string.reader_epub_settings,
+            onBack = onBack,
+            onOpenToc = onShowTableOfContents,
+            onOpenSettings = onShowSettings,
+        )
+    }
+}
 
-        AnimatedVisibility(
-            visible = state.controlsVisible && state.session != null,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            ReaderBottomBar(
-                progress = (state.locator?.locations?.totalProgression ?: 0.0)
-                    .coerceIn(0.0, 1.0).toFloat(),
-                label = stringResource(
-                    R.string.reader_progress_percent,
-                    (state.locator?.locations?.totalProgression ?: 0.0)
-                        .coerceIn(0.0, 1.0).times(100).roundToInt(),
-                ),
-                syncStatus = state.syncStatus,
-            )
-        }
+@Composable
+private fun EpubBottomOverlay(
+    visible: Boolean,
+    state: EpubReaderUiState,
+    onTocLink: (Link) -> Unit,
+    onDismissTableOfContents: () -> Unit,
+    onDismissSettings: () -> Unit,
+    onSettingsChange: (EpubReaderSettings) -> Unit,
+) {
+    val progression = (state.locator?.locations?.totalProgression ?: 0.0).coerceIn(0.0, 1.0)
+    AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
+        ReaderBottomBar(
+            progress = progression.toFloat(),
+            label = stringResource(R.string.reader_progress_percent, (progression * 100).roundToInt()),
+            syncStatus = state.syncStatus,
+        )
     }
 
     if (state.showTableOfContents && state.session != null) {
@@ -440,6 +612,7 @@ private fun EpubSettingsSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
                 .testTag("epubSettings"),
@@ -464,40 +637,178 @@ private fun EpubSettingsSheet(
                     },
                 )
             }
+
             HorizontalDivider()
-            Text(stringResource(R.string.reader_font_size), style = MaterialTheme.typography.titleMedium)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = {
-                        onSettingsChange(settings.copy(fontSize = (settings.fontSize - 0.1).coerceAtLeast(0.8)))
-                    },
-                    enabled = settings.fontSize > 0.8,
-                ) {
-                    Icon(
-                        Icons.Filled.Remove,
-                        contentDescription = stringResource(R.string.reader_font_size_decrease),
-                    )
-                }
-                Text(
-                    stringResource(R.string.reader_progress_percent, (settings.fontSize * 100).roundToInt()),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                IconButton(
-                    onClick = {
-                        onSettingsChange(settings.copy(fontSize = (settings.fontSize + 0.1).coerceAtMost(2.0)))
-                    },
-                    enabled = settings.fontSize < 2.0,
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = stringResource(R.string.reader_font_size_increase),
+            Text(stringResource(R.string.reader_font), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EpubFont.entries.forEach { font ->
+                    FilterChip(
+                        selected = settings.font == font,
+                        onClick = { onSettingsChange(settings.copy(font = font)) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (font) {
+                                        EpubFont.PUBLISHER -> R.string.reader_font_publisher
+                                        EpubFont.BIONIC -> R.string.reader_font_bionic
+                                    },
+                                ),
+                            )
+                        },
                     )
                 }
             }
+            if (settings.font == EpubFont.BIONIC) {
+                Text(
+                    stringResource(R.string.reader_font_bionic_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            HorizontalDivider()
+            TypographySection(
+                title = stringResource(R.string.reader_page_margins),
+                valueLabel = marginsLabel(settings.pageMargins),
+                presets = EpubTypography.PAGE_MARGIN_PRESETS.map { preset ->
+                    Preset(
+                        label = stringResource(marginsPresetLabel(preset)),
+                        selected = settings.pageMargins == preset,
+                        onClick = { onSettingsChange(settings.copy(pageMargins = preset)) },
+                    )
+                },
+                onDecrease = {
+                    onSettingsChange(
+                        settings.copy(
+                            pageMargins = (settings.pageMargins - PAGE_MARGINS_STEP)
+                                .coerceAtLeast(EpubTypography.PAGE_MARGINS_MIN),
+                        ),
+                    )
+                },
+                onIncrease = {
+                    onSettingsChange(
+                        settings.copy(
+                            pageMargins = (settings.pageMargins + PAGE_MARGINS_STEP)
+                                .coerceAtMost(EpubTypography.PAGE_MARGINS_MAX),
+                        ),
+                    )
+                },
+                decreaseEnabled = settings.pageMargins > EpubTypography.PAGE_MARGINS_MIN,
+                increaseEnabled = settings.pageMargins < EpubTypography.PAGE_MARGINS_MAX,
+                decreaseDescription = stringResource(R.string.reader_page_margins_decrease),
+                increaseDescription = stringResource(R.string.reader_page_margins_increase),
+            )
+
+            HorizontalDivider()
+            TypographySection(
+                title = stringResource(R.string.reader_font_size),
+                valueLabel = stringResource(
+                    R.string.reader_progress_percent,
+                    (settings.fontSize * 100).roundToInt(),
+                ),
+                presets = EpubTypography.FONT_SIZE_PRESETS.map { preset ->
+                    Preset(
+                        label = fontSizePresetLabel(preset),
+                        selected = settings.fontSize == preset,
+                        onClick = { onSettingsChange(settings.copy(fontSize = preset)) },
+                    )
+                },
+                onDecrease = {
+                    onSettingsChange(
+                        settings.copy(
+                            fontSize = (settings.fontSize - EpubTypography.FONT_SIZE_STEP)
+                                .coerceAtLeast(EpubTypography.FONT_SIZE_MIN),
+                        ),
+                    )
+                },
+                onIncrease = {
+                    onSettingsChange(
+                        settings.copy(
+                            fontSize = (settings.fontSize + EpubTypography.FONT_SIZE_STEP)
+                                .coerceAtMost(EpubTypography.FONT_SIZE_MAX),
+                        ),
+                    )
+                },
+                decreaseEnabled = settings.fontSize > EpubTypography.FONT_SIZE_MIN,
+                increaseEnabled = settings.fontSize < EpubTypography.FONT_SIZE_MAX,
+                decreaseDescription = stringResource(R.string.reader_font_size_decrease),
+                increaseDescription = stringResource(R.string.reader_font_size_increase),
+            )
+
+            HorizontalDivider()
+            TypographySection(
+                title = stringResource(R.string.reader_line_height),
+                valueLabel = settings.lineHeight?.let { String.format(Locale.US, "%.2f", it) }
+                    ?: stringResource(R.string.reader_preset_publisher),
+                presets = EpubTypography.LINE_HEIGHT_PRESETS.map { preset ->
+                    Preset(
+                        label = stringResource(lineHeightPresetLabel(preset)),
+                        selected = settings.lineHeight == preset,
+                        onClick = { onSettingsChange(settings.copy(lineHeight = preset)) },
+                    )
+                } + Preset(
+                    label = stringResource(R.string.reader_preset_publisher),
+                    selected = settings.lineHeight == null,
+                    onClick = { onSettingsChange(settings.copy(lineHeight = null)) },
+                ),
+                onDecrease = {
+                    val current = settings.lineHeight ?: EpubTypography.LINE_HEIGHT_DEFAULT
+                    onSettingsChange(
+                        settings.copy(
+                            lineHeight = (current - LINE_HEIGHT_STEP)
+                                .coerceAtLeast(EpubTypography.LINE_HEIGHT_MIN),
+                        ),
+                    )
+                },
+                onIncrease = {
+                    val current = settings.lineHeight ?: EpubTypography.LINE_HEIGHT_DEFAULT
+                    onSettingsChange(
+                        settings.copy(
+                            lineHeight = (current + LINE_HEIGHT_STEP)
+                                .coerceAtMost(EpubTypography.LINE_HEIGHT_MAX),
+                        ),
+                    )
+                },
+                decreaseEnabled = (settings.lineHeight ?: EpubTypography.LINE_HEIGHT_DEFAULT) >
+                    EpubTypography.LINE_HEIGHT_MIN,
+                increaseEnabled = (settings.lineHeight ?: EpubTypography.LINE_HEIGHT_DEFAULT) <
+                    EpubTypography.LINE_HEIGHT_MAX,
+                decreaseDescription = stringResource(R.string.reader_line_height_decrease),
+                increaseDescription = stringResource(R.string.reader_line_height_increase),
+                note = if (settings.lineHeight != null) {
+                    stringResource(R.string.reader_line_height_overrides_publisher)
+                } else {
+                    null
+                },
+            )
+
+            HorizontalDivider()
+            Text(stringResource(R.string.reader_columns), style = MaterialTheme.typography.titleMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EpubColumnCount.entries.forEach { columns ->
+                    FilterChip(
+                        selected = settings.columnCount == columns,
+                        onClick = { onSettingsChange(settings.copy(columnCount = columns)) },
+                        label = {
+                            Text(
+                                stringResource(
+                                    when (columns) {
+                                        EpubColumnCount.AUTO -> R.string.reader_columns_auto
+                                        EpubColumnCount.ONE -> R.string.reader_columns_one
+                                        EpubColumnCount.TWO -> R.string.reader_columns_two
+                                    },
+                                ),
+                            )
+                        },
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.reader_columns_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
             HorizontalDivider()
             Text(stringResource(R.string.reader_theme), style = MaterialTheme.typography.titleMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -530,6 +841,91 @@ private fun EpubSettingsSheet(
         }
     }
 }
+
+private data class Preset(
+    val label: String,
+    val selected: Boolean,
+    val onClick: () -> Unit,
+)
+
+/** A typography setting: presets, a fine-grained stepper, and an optional note. */
+@Composable
+private fun TypographySection(
+    title: String,
+    valueLabel: String,
+    presets: List<Preset>,
+    onDecrease: () -> Unit,
+    onIncrease: () -> Unit,
+    decreaseEnabled: Boolean,
+    increaseEnabled: Boolean,
+    decreaseDescription: String,
+    increaseDescription: String,
+    note: String? = null,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            presets.forEach { preset ->
+                FilterChip(
+                    selected = preset.selected,
+                    onClick = preset.onClick,
+                    label = { Text(preset.label) },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onDecrease, enabled = decreaseEnabled) {
+                Icon(Icons.Filled.Remove, contentDescription = decreaseDescription)
+            }
+            Text(
+                valueLabel,
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            IconButton(onClick = onIncrease, enabled = increaseEnabled) {
+                Icon(Icons.Filled.Add, contentDescription = increaseDescription)
+            }
+        }
+        note?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+private fun marginsLabel(value: Double): String = String.format(Locale.US, "%.1f", value)
+
+private fun marginsPresetLabel(preset: Double): Int = when (preset) {
+    0.5 -> R.string.reader_preset_narrow
+    2.0 -> R.string.reader_preset_wide
+    else -> R.string.reader_preset_normal
+}
+
+private fun fontSizePresetLabel(preset: Double): String = when (preset) {
+    0.85 -> "S"
+    1.5 -> "XL"
+    1.25 -> "L"
+    else -> "M"
+}
+
+private fun lineHeightPresetLabel(preset: Double): Int = when (preset) {
+    1.1 -> R.string.reader_preset_compact
+    1.5 -> R.string.reader_preset_relaxed
+    else -> R.string.reader_preset_normal
+}
+
+private const val PAGE_MARGINS_STEP = 0.25
+private const val LINE_HEIGHT_STEP = 0.05
 
 private data class EpubTocEntry(
     val link: Link,

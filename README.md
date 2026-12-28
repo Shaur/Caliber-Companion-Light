@@ -77,7 +77,17 @@ In continuous mode, initial scrolling finishes before visible-page callbacks are
 
 ## EPUB reader
 
-EPUB files open offline after download. Readium runs in a dedicated `FragmentActivity`; the surrounding controls and settings use Compose Material 3. The reader supports paged and continuous navigation, table of contents, font-size adjustment, light/dark/sepia themes, and Fold configuration changes.
+EPUB files open offline after download. Readium runs in a dedicated `FragmentActivity`; the surrounding controls and settings use Compose Material 3. The reader supports paged and continuous navigation, table of contents, light/dark/sepia themes, and Fold configuration changes.
+
+The font setting offers the publisher's own typography (default) or Bionic Reading, where the first half of each word is bolded. Bionic is applied at the publication resource level — a container wrapper transforms the XHTML before Readium injects its scripts and paginates — so pagination stays consistent with the modified text; switching the font rebuilds the navigator at the current position.
+
+Typography settings mirror Readium's supported ranges and offer presets plus fine-grained steppers: page margins (`Narrow / Normal / Wide`), font size (`S / M / L / XL`, 0.5–3.0), line spacing (`Compact / Normal / Relaxed` or the publisher's value, 1.0–2.0), and columns (`Auto / One / Two`). A custom line spacing overrides the publisher's text styles, because Readium ignores `lineHeight` while publisher styles are active; returning to the publisher value restores them.
+
+Margins are independent of the font size. Readium centres the text in a `40rem` column, which grows and shrinks with the font; the reader lifts that cap through `RsProperties`, so margins come only from the margin presets, in pixels.
+
+Columns go through `RsProperties` as well, not preferences: Readium honours a column preference only above a `60em` media threshold and clamps the count by a `45em` minimum column width, so an unfolded Fold (~850 CSS px) always fell back to one column. The reader sets both the count and a narrower minimum width explicitly. `Auto` renders two columns whenever the window is at least 700×500 dp, regardless of orientation — an unfolded Fold is reported as portrait although it reads like an open book.
+
+The reader activity is not recreated on rotations, folds, or dark/light switches (`configChanges`): the Readium navigator stays alive and re-paginates on resize, which keeps the text on screen through an orientation change. When the effective column count changes with the window, the navigator is rebuilt at the current position. A forced recreation (for example a locale change) restores the navigator through a `FragmentFactory` backed by the live publication. An end-to-end instrumented test drives the real reader screen through four recreations with a downloaded book.
 
 Positions are kept locally as Readium Locator JSON. Room distinguishes PDF and EPUB records with an `account + book + format` primary key, so both formats of the same book keep independent positions. A Readium Locator/CFI is not a KOReader XPointer, so EPUB sync uses percentage-based positions; see KOSync below.
 
