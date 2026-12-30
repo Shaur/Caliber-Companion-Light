@@ -90,7 +90,7 @@ class KoSyncClient(
 
 private fun ReadingProgressEntity.progressText(): String =
     if (format == BookFormat.EPUB.name) {
-        epubProgressText(percentage)
+        epubProgressText(percentage, locator)
     } else {
         (pageIndex + 1).toString()
     }
@@ -105,5 +105,6 @@ private fun KoSyncProgressDto.toRemote(fallbackDocument: String): RemoteReadingP
         percentage = percentage?.coerceIn(0.0, 1.0),
         timestamp = remoteTimestamp,
         deviceId = deviceId,
+        locatorJson = parseEpubProgressText(progress)?.locatorJson,
     )
 }

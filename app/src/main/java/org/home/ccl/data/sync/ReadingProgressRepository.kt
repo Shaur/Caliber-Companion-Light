@@ -44,6 +44,10 @@ class ReadingProgressRepository(
             when (decision.source) {
                 ProgressSource.REMOTE -> {
                     val remoteProgress = requireNotNull(remote)
+                    // The other device's locator is the position; a remote record without one
+                    // (an older CCL or another client) restores by percentage, and the local
+                    // locator from the previous revision is stale.
+                    val remoteLocator = if (format == BookFormat.EPUB) remoteProgress.locatorJson else null
                     dao.upsert(
                         ReadingProgressEntity(
                             accountKey = accountKey,
@@ -55,8 +59,7 @@ class ReadingProgressRepository(
                             percentage = remoteProgress.percentage ?: 0.0,
                             updatedAt = remoteProgress.timestamp,
                             pendingSync = false,
-                            // An EPUB locator from another revision is stale; restore by percentage.
-                            locator = if (format == BookFormat.EPUB) null else local?.locator,
+                            locator = remoteLocator,
                         ),
                     )
                 }
@@ -74,9 +77,11 @@ class ReadingProgressRepository(
                 documentHash = documentHash,
                 pageIndex = decision.pageIndex,
                 percentage = decision.percentage,
-                usePercentage = decision.source == ProgressSource.REMOTE && remote?.pageIndex == null,
-                locatorJson = if (format == BookFormat.EPUB && decision.source == ProgressSource.LOCAL) {
-                    local?.locator
+                usePercentage = decision.source == ProgressSource.REMOTE &&
+                    remote?.pageIndex == null &&
+                    (format != BookFormat.EPUB || remote?.locatorJson == null),
+                locatorJson = if (format == BookFormat.EPUB) {
+                    if (decision.source == ProgressSource.LOCAL) local?.locator else remote?.locatorJson
                 } else {
                     null
                 },
@@ -197,6 +202,7 @@ class ReadingProgressRepository(
                 pageIndex = remote.pageIndex ?: local.pageIndex,
                 pageCount = local.pageCount,
                 percentage = remote.percentage ?: local.percentage,
+                locator = if (format == BookFormat.EPUB) remote.locatorJson else null,
                 remoteUpdatedAt = remote.timestamp,
                 expectedUpdatedAt = local.updatedAt,
                 format = format.name,

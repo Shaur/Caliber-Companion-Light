@@ -29,8 +29,8 @@ Verified KOSync contract:
 
 EPUB positions are stored locally as Readium Locator JSON records in the `locator` column. Room uses `account_key + book_id + format` as its primary key; migration from schema 1 marks every existing record as PDF and preserves its page-based fields.
 
-EPUB sync is percentage-based and reuses the KOSync contract above: the document ID is the KOReader `partialMD5()` of the `.epub` file, the PUT carries the percent value (`34.5`) as `progress` plus the exact fraction in `percentage`, and the WorkManager pipeline, timestamp conflict rules, and `accepted:false` reconciliation are identical to PDF. KOReader compatibility is percentage-level because KOReader EPUB XPointers depend on its own layout engine. EPUB records must never send a Readium Locator/CFI in the `progress` field.
+EPUB sync reuses the KOSync contract above: the document ID is the KOReader `partialMD5()` of the `.epub` file, the PUT carries the exact fraction in `percentage`, and the WorkManager pipeline, timestamp conflict rules, and `accepted:false` reconciliation are identical to PDF. The `progress` string carries a CCL JSON record with the exact Readium Locator — `{"ccl":1,"pct":34.5,"loc":{…}}` — stored verbatim by the server; a bare percentage (`34.5`) from an older CCL is accepted on read, and KOReader compatibility stays percentage-level because KOReader EPUB XPointers depend on its own layout engine.
 
-Next contract slice: cross-device verification of the percentage-based EPUB sync against the pinned CWNG image.
+Verified against the pinned CWNG image: a progress string of ~220 bytes carrying the locator is stored and returned verbatim.
 
 Contract tests and runtime checks must be repeated after updating the pinned CWNG image.

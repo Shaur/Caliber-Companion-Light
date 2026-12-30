@@ -55,6 +55,7 @@ interface ReadingProgressDao {
           page_index = :pageIndex,
           page_count = :pageCount,
           percentage = :percentage,
+          locator = :locator,
           updated_at = :remoteUpdatedAt,
           pending_sync = 0
         WHERE account_key = :accountKey AND book_id = :bookId AND format = :format
@@ -67,6 +68,7 @@ interface ReadingProgressDao {
         pageIndex: Int,
         pageCount: Int,
         percentage: Double,
+        locator: String?,
         remoteUpdatedAt: Long,
         expectedUpdatedAt: Long,
         format: String = BookFormat.PDF.name,

@@ -375,8 +375,14 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     private fun currentLayoutKey(): Pair<EpubFont, ReadiumColCount> =
         viewModel.state.value.settings.font to currentColumns()
 
-    /** Resolves the column setting for this window; see [EpubColumns.resolve]. */
+    /**
+     * Resolves the column setting for this window; see [EpubColumns.resolve]. Scrolled mode
+     * always reports one column: Readium CSS forces `columns: auto auto` there, so the
+     * count must not change the layout key on a fold or rotation, which would rebuild the
+     * navigator and lose the exact scroll position.
+     */
     private fun currentColumns(): ReadiumColCount {
+        if (viewModel.state.value.settings.continuousScroll) return ReadiumColCount.ONE
         val size = windowSizePx
         val density = windowDensity
         val widthDp = if (size != null && density > 0f) (size.width / density).toInt() else resources.configuration.screenWidthDp
