@@ -46,21 +46,20 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.home.ccl.AppContainer
 import org.home.ccl.R
 import org.home.ccl.core.asString
 import org.home.ccl.core.pdf.PdfTableOfContents
-import org.home.ccl.data.sync.ReadingSyncStatus
 import org.home.ccl.domain.model.PdfReaderSettings
 import org.home.ccl.feature.reader.common.ReaderBottomBar
 import org.home.ccl.feature.reader.common.ReaderImmersiveEffect
+import org.home.ccl.feature.reader.common.ReaderKeepScreenOnEffect
 import org.home.ccl.feature.reader.common.ReaderTopBar
 import org.home.ccl.ui.viewModelFactory
+import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PdfReaderScreen(
     destination: PdfReaderDestination,
@@ -97,6 +96,7 @@ fun PdfReaderScreen(
     val errorMessage = state.error?.asString()
 
     ReaderImmersiveEffect()
+    ReaderKeepScreenOnEffect()
 
     fun closePanels() {
         showToc = false

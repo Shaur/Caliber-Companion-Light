@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+     Readium pads a paginated EPUB page by this amount on top and bottom (40dp, 20dp in
+     landscape) in addition to the display cutout, but pads nothing in scrolled mode. That
+     made the two modes differ by a band of empty space above the text. Zeroed here; the only
+     space above the text is now the display cutout, in both modes.
+    -->
+    <dimen name="readium_navigator_epub_vertical_padding" tools:ignore="UnusedResources">0dp</dimen>
+
+    <!--
+     Vertical margin of the EPUB navigator container, identical in paginated and scrolled mode.
+     0dp on covers and phones: the text runs from the cutout to the bottom edge. Screens with a
+     smallest width of 600dp or more (the inner display of a foldable, tablets) get a small
+     margin instead; see values-sw600dp. Re-read by the activity on configuration changes.
+    -->
+    <dimen name="epub_navigator_vertical_margin">0dp</dimen>
+</resources>

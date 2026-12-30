@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Inner display of a foldable and tablets; see values/dimens.xml. -->
+    <dimen name="epub_navigator_vertical_margin">8dp</dimen>
+</resources>

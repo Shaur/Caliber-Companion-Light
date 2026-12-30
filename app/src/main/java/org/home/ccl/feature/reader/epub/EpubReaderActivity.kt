@@ -5,19 +5,23 @@ package org.home.ccl.feature.reader.epub
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
+import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
 import android.view.View
+import android.view.WindowManager
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
-import android.os.Bundle
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,19 +32,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -49,14 +47,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -67,51 +62,51 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
-import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
-import androidx.fragment.app.commit
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.io.File
-import java.util.Locale
-import kotlin.math.roundToInt
 import org.home.ccl.CclApplication
 import org.home.ccl.R
 import org.home.ccl.core.UiText
 import org.home.ccl.core.asString
 import org.home.ccl.data.epub.EpubReaderSession
 import org.home.ccl.data.epub.toReadiumPreferences
-import org.home.ccl.domain.model.EpubReaderSettings
 import org.home.ccl.domain.model.EpubColumnCount
 import org.home.ccl.domain.model.EpubColumns
 import org.home.ccl.domain.model.EpubFont
+import org.home.ccl.domain.model.EpubReaderSettings
 import org.home.ccl.domain.model.EpubReaderTheme
 import org.home.ccl.domain.model.EpubTypography
 import org.home.ccl.feature.reader.common.ReaderBottomBar
-import org.home.ccl.feature.reader.common.ReaderImmersiveEffect
 import org.home.ccl.feature.reader.common.ReaderTopBar
 import org.home.ccl.ui.theme.CclTheme
-import org.home.ccl.ui.KoSyncStatusIcon
 import org.home.ccl.ui.viewModelFactory
 import org.readium.r2.navigator.epub.EpubNavigatorFragment
-import org.readium.r2.navigator.epub.css.ColCount as ReadiumColCount
 import org.readium.r2.navigator.input.InputListener
 import org.readium.r2.navigator.input.TapEvent
 import org.readium.r2.navigator.util.DirectionalNavigationAdapter
 import org.readium.r2.shared.publication.Link
 import org.readium.r2.shared.util.AbsoluteUrl
 import org.readium.r2.shared.util.toUri
+import java.io.File
+import java.util.Locale
+import kotlin.math.roundToInt
+import org.readium.r2.navigator.epub.css.ColCount as ReadiumColCount
 
-@OptIn(ExperimentalMaterial3Api::class)
 class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
     private val bookId: Int
         get() = intent.getIntExtra(EXTRA_BOOK_ID, -1)
@@ -126,6 +121,10 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
 
     /** Font and columns the current navigator instance was created for; drives recreation. */
     private var navigatorLayout: Pair<EpubFont, ReadiumColCount>? = null
+
+    /** Window container size in pixels, reported by Compose; null until the first composition. */
+    private var windowSizePx by mutableStateOf<IntSize?>(null)
+    private var windowDensity: Float = 0f
 
     private val viewModel: EpubReaderViewModel by viewModels {
         viewModelFactory {
@@ -222,6 +221,8 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         val root = FrameLayout(this)
         navigatorContainer = FragmentContainerView(this).apply { id = R.id.epub_navigator_container }
         root.addView(navigatorContainer, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        applyNavigatorVerticalMargin()
+        applyNavigatorBackground(viewModel.state.value.settings.theme)
         // Compose layers sit above the navigator only while visible, so swipes
         // and edge taps reach the WebView underneath whenever controls are hidden.
         stateOverlay = ComposeView(this)
@@ -238,8 +239,13 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         )
         setContentView(root)
 
+
         super.onCreate(if (restoredSession == null) null else savedInstanceState)
         enableEdgeToEdge()
+        hideSystemBars()
+        // Reading, not the system timeout, decides when the screen goes off: the display
+        // stays on while the book is open and the flag goes away with the activity.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         if (bookId < 0 || bookFile.path.isEmpty() || (!bookFile.isFile && restoredSession == null)) {
             finish()
@@ -253,7 +259,7 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         // Reader logic that must survive independently of the visible chrome.
         stateOverlay.setContent {
             val state by viewModel.state.collectAsStateWithLifecycle()
-            ReaderImmersiveEffect()
+            LaunchedEffect(state.settings.theme) { applyNavigatorBackground(state.settings.theme) }
 
             LaunchedEffect(state.session) {
                 state.session?.let(::attachNavigator)
@@ -269,14 +275,19 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
             // preserved across the swap. The window size is part of the key:
             // the activity is not recreated on rotation or fold, so a change of
             // the effective column count must be applied here as well.
-            val configuration = LocalConfiguration.current
+            // The container size comes from the window, not from the Configuration,
+            // so it is also right in multi-window and while a fold is in motion.
+            val containerSize = LocalWindowInfo.current.containerSize
+            val density = LocalDensity.current.density
             LaunchedEffect(
                 state.session,
                 state.settings.font,
                 state.settings.columnCount,
-                configuration.screenWidthDp,
-                configuration.screenHeightDp,
+                containerSize,
+                density,
             ) {
+                windowSizePx = containerSize
+                windowDensity = density
                 val session = state.session ?: return@LaunchedEffect
                 val current = navigator
                 val layout = currentLayoutKey()
@@ -347,7 +358,7 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         Log.d(
             "EpubLayout",
             "attach: setting=${viewModel.state.value.settings.columnCount} columns=${currentColumns()} " +
-                "config=${resources.configuration.screenWidthDp}x${resources.configuration.screenHeightDp}",
+                "window=${windowSizePx?.width ?: 0}x${windowSizePx?.height ?: 0}px",
         )
         supportFragmentManager.fragmentFactory = session.createFragmentFactory(this, currentColumns())
         val fragment = supportFragmentManager.fragmentFactory.instantiate(
@@ -366,11 +377,14 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
 
     /** Resolves the column setting for this window; see [EpubColumns.resolve]. */
     private fun currentColumns(): ReadiumColCount {
-        val config = resources.configuration
+        val size = windowSizePx
+        val density = windowDensity
+        val widthDp = if (size != null && density > 0f) (size.width / density).toInt() else resources.configuration.screenWidthDp
+        val heightDp = if (size != null && density > 0f) (size.height / density).toInt() else resources.configuration.screenHeightDp
         val count = EpubColumns.resolve(
             setting = viewModel.state.value.settings.columnCount,
-            widthDp = config.screenWidthDp,
-            heightDp = config.screenHeightDp,
+            widthDp = widthDp,
+            heightDp = heightDp,
         )
         return if (count == 2) ReadiumColCount.TWO else ReadiumColCount.ONE
     }
@@ -395,6 +409,66 @@ class EpubReaderActivity : FragmentActivity(), EpubNavigatorFragment.Listener {
         } catch (_: ActivityNotFoundException) {
             // Keep reading when no external application can handle the link.
         }
+    }
+
+    /**
+     * Hides the system bars for the reader window. Done here rather than only
+     * from Compose because the window changes displays when a Fold is folded:
+     * the new display starts with the bars shown, and Samsung cover screens
+     * in particular kept the status bar visible until the request was repeated
+     * from the focused window.
+     */
+    private fun hideSystemBars() {
+        val window = window ?: return
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+    }
+
+    override fun onResume() {
+        super.onResume()
+        hideSystemBars()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        hideSystemBars()
+        applyNavigatorVerticalMargin()
+    }
+
+    /**
+     * Readium's own page padding is zeroed out (see dimens.xml): it applied 40dp only in
+     * paginated mode, which left a band of empty space above the text that scrolled mode did
+     * not have. One padding on the container keeps both modes identical. It is a resource
+     * qualified by screen size (0dp on covers and phones, a small padding on larger screens),
+     * so it must be re-read when the window moves between displays — the activity is not
+     * recreated on a fold, see configChanges. Padding rather than margins, so the strip is
+     * painted by the container in the page colour, see [applyNavigatorBackground].
+     */
+    private fun applyNavigatorVerticalMargin() {
+        val padding = resources.getDimensionPixelSize(R.dimen.epub_navigator_vertical_margin)
+        if (navigatorContainer.paddingTop == padding && navigatorContainer.paddingBottom == padding) return
+        navigatorContainer.setPadding(0, padding, 0, padding)
+    }
+
+    /**
+     * The navigator container shows through where Readium does not paint: the vertical
+     * padding and the display cutout strip above the page. Painted in the current Readium
+     * appearance's background, so the strips blend into the page instead of flashing the
+     * window background. The values are Readium CSS's `--RS__backgroundColor` per appearance.
+     */
+    private fun applyNavigatorBackground(theme: EpubReaderTheme) {
+        val color = when (theme) {
+            EpubReaderTheme.LIGHT -> Color.WHITE
+            EpubReaderTheme.DARK -> Color.BLACK
+            EpubReaderTheme.SEPIA -> Color.rgb(0xFA, 0xF4, 0xE8)
+        }
+        navigatorContainer.setBackgroundColor(color)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

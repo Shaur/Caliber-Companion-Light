@@ -3,7 +3,11 @@ package org.home.ccl.feature.reader.common
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -22,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,11 +38,19 @@ import org.home.ccl.R
 import org.home.ccl.data.sync.ReadingSyncStatus
 import org.home.ccl.ui.KoSyncStatusIcon
 
-/** Hides the system bars for the whole reader session, like a fullscreen reader. */
+/**
+ * Hides the system bars for the whole reader session, like a fullscreen
+ * reader. Re-applied when the window moves to another display or the
+ * configuration changes: folding a Fold moves the window to the cover
+ * display, and the new display's insets controller starts with the bars
+ * shown, which left a blank strip under the cover camera.
+ */
 @Composable
 internal fun ReaderImmersiveEffect() {
     val view = LocalView.current
-    DisposableEffect(view) {
+    val configuration = LocalConfiguration.current
+    val displayId = view.display?.displayId
+    DisposableEffect(view, displayId, configuration) {
         val window = (view.context as? ComponentActivity)?.window
         val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
         controller?.hide(WindowInsetsCompat.Type.systemBars())
@@ -45,6 +58,20 @@ internal fun ReaderImmersiveEffect() {
         onDispose { controller?.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
+
+/** Keeps the display on while the reader is shown; the system screen-off timeout is left alone. */
+@Composable
+internal fun ReaderKeepScreenOnEffect() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/** Top inset that still applies while the system bars are hidden: the display cutout. */
+private val readerTopBarInsets: WindowInsets
+    @Composable get() = WindowInsets.statusBars.union(WindowInsets.displayCutout)
 
 /**
  * Shared reader chrome (top bar): back navigation, title with an optional
@@ -88,6 +115,7 @@ internal fun ReaderTopBar(
                 )
             }
         },
+        windowInsets = readerTopBarInsets,
         actions = {
             KoSyncStatusIcon(syncStatus)
             IconButton(onClick = onOpenToc, enabled = tocEnabled) {

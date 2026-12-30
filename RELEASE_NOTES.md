@@ -1,25 +1,20 @@
-# Caliber Companion Light 1.5.0
+# Caliber Companion Light 1.5.1
 
-EPUB reader fixes and settings, verified on an unfolded Fold, a tablet, and a phone.
+EPUB reader polish on the inner and cover displays of a foldable.
 
 ## Fixed
 
-- **Text disappearing on rotation.** The reader is no longer recreated on rotations, folds, or dark/light switches; the navigator stays alive and re-paginates on resize. A forced recreation (for example a language change) restores the navigator from the live publication.
-- **Page margins changing with the font size.** Readium centres the text in a column measured in `rem`, which grew and shrank with the font. The cap is lifted, and margins now come only from the margin presets, in pixels.
-- **No second column on an unfolded Fold.** Readium honours a column preference only above a `60em` threshold and clamps the count by a wide minimum column width, so a Fold (~850 CSS px) always fell back to one column. Columns are now applied through the navigator's layout properties and work on any screen.
-- **Controls flashing on page turns.** Edge taps turn pages without toggling the controls; only a tap in the centre of the page toggles them.
+- **A band of empty space above the text in paginated mode.** Readium pads a paginated page with 40dp of its own (20dp in landscape) on top of the camera cutout, but pads nothing in scrolled mode, so the two modes started the text at different heights. The library padding is removed; the only space above the text is now the cutout, and the reader adds the same padding in both modes — none on covers and phones, 8dp on screens from 600dp wide. The padding and the cutout area take the appearance's background, so sepia and dark fill the whole screen.
+- **Two columns on a portrait tablet.** Auto renders two columns only when the window is landscape or nearly square; portrait windows keep one column. An unfolded Fold (~850×880dp) still counts as nearly square, so it reads like an open book.
+- **System bars coming back on a fold.** The reader hides the bars again whenever the window regains focus, moves to another display, or changes configuration, and the top bar keeps the cover display's camera cutout clear.
+- **Columns resolved from a stale screen size.** The effective column count comes from the window's actual size, so it is right in multi-window and while a fold is in motion.
 
 ## Added
 
-- Page margin presets — Narrow / Normal / Wide — with a fine-grained stepper.
-- Line spacing presets — Compact / Normal / Relaxed — or the publisher's value; a custom value overrides the publisher's text styles and the setting says so.
-- Font size extended to 50–300% with S / M / L / XL presets.
-- Columns setting — Auto / One / Two. Auto renders two columns whenever the window is at least 700×500 dp, regardless of orientation, so an unfolded Fold reads like an open book.
-- Font setting: the publisher's typography (default) or Bionic Reading, where the first half of each word is bolded. Bionic is applied to the book's resources before Readium paginates, so page turns stay consistent.
+- The display stays on while a book is open, PDF or EPUB, instead of following the system screen-off timeout.
 
 ## Notes
 
-- EPUB reading positions keep syncing by percentage; PDF reading and KOSync are unchanged.
-- Existing EPUB settings are migrated; EPUB positions saved by earlier versions are kept.
+- No data or settings migration; existing EPUB settings and positions are kept.
 
-**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.4.0...v1.5.0
+**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.5.0...v1.5.1

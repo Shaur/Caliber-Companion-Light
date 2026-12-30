@@ -48,17 +48,29 @@ object EpubColumns {
     const val TWO_COLUMN_MIN_WIDTH_DP = 700
     const val TWO_COLUMN_MIN_HEIGHT_DP = 500
 
+    /** Width-to-height ratio below which a window is considered portrait. */
+    const val TWO_COLUMN_MIN_ASPECT = 0.9
+
     /**
-     * AUTO renders two columns whenever the window is wide and tall enough for
-     * two readable columns. Orientation is deliberately not a factor: an
-     * unfolded Fold (~850x880 dp) is reported as portrait although it reads
-     * like an open book. Readium's own auto switches at 60em (~960 px) in
-     * landscape only, which never matches such a screen.
+     * AUTO renders two columns when the window is wide and tall enough and is
+     * landscape or nearly square. Portrait windows keep one column: two tall,
+     * narrow columns are harder to read. An unfolded Fold (~850x880 dp) counts
+     * as nearly square, so it still reads like an open book, although Android
+     * reports it as portrait. Readium's own auto switches at 60em (~960 px)
+     * in landscape only, which never matches such a screen.
      */
     fun resolve(setting: EpubColumnCount, widthDp: Int, heightDp: Int): Int = when (setting) {
         EpubColumnCount.ONE -> 1
         EpubColumnCount.TWO -> 2
-        EpubColumnCount.AUTO -> if (widthDp >= TWO_COLUMN_MIN_WIDTH_DP && heightDp >= TWO_COLUMN_MIN_HEIGHT_DP) 2 else 1
+        EpubColumnCount.AUTO -> if (
+            widthDp >= TWO_COLUMN_MIN_WIDTH_DP &&
+            heightDp >= TWO_COLUMN_MIN_HEIGHT_DP &&
+            widthDp >= heightDp * TWO_COLUMN_MIN_ASPECT
+        ) {
+            2
+        } else {
+            1
+        }
     }
 }
 
