@@ -110,6 +110,16 @@ enum class BookFormat(val extension: String) {
     EPUB("epub"),
 }
 
+/** Parses "<id>.<ext>" names of the downloads directory; null for anything that is not a book file. */
+fun parseBookFileName(name: String): Pair<Int, BookFormat>? {
+    val dot = name.lastIndexOf('.')
+    if (dot <= 0 || dot == name.length - 1) return null
+    val id = name.substring(0, dot).toIntOrNull() ?: return null
+    val extension = name.substring(dot + 1).lowercase()
+    val format = BookFormat.entries.firstOrNull { it.extension == extension } ?: return null
+    return id to format
+}
+
 data class Shelf(
     val id: Int,
     val name: String,

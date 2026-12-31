@@ -1,15 +1,14 @@
-# Caliber Companion Light 1.5.2
+# Caliber Companion Light 1.5.3
 
-EPUB positions survive folds and move between devices more precisely.
+A home-screen widget for the book you are reading.
 
-## Fixed
+## Added
 
-- **Reading position jumping between devices.** EPUB sync now stores the exact Readium Locator in the KOSync progress string (`{"ccl":1,"pct":34.5,"loc":…}`), so another Caliber Companion Light device reopens the book at the same place instead of the nearest position by percentage. The percentage field is still sent, so older versions and other clients keep working, and a bare percentage from them is still accepted.
-- **Reading position jumping when folding or unfolding in scrolled mode.** The navigator is no longer rebuilt when the window changes size in scrolled mode; the text stays where it was. Paginated mode is unchanged, as its pages depend on the column count.
+- **Book widget (1×1).** Shows a downloaded book's cover — scaled to the full height, rounded corners, transparent around it so the wallpaper shows — with an optional title strip. Tapping it opens the book: an EPUB goes straight to the reader, a PDF opens in the app. When adding the widget, a picker lists the account's downloaded books with their covers; the cover is loaded through the app's image cache, so it still shows offline, and a generated book icon stands in when a book has no cover.
 
 ## Notes
 
-- Readium locators carry the chapter and the position within it, not a character-level reference; the match between devices is to a fraction of the chapter when fonts or screen sizes differ.
+- The widget opens the book file it was configured with; if the file is gone (another account, deleted download) it opens the app instead.
 - No data migration; existing settings and positions are kept.
 
-**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.5.1...v1.5.2
+**Full changelog**: https://github.com/Shaur/Caliber-Companion-Light/compare/v1.5.2...v1.5.3

@@ -24,10 +24,16 @@ interface CatalogRepository {
     suspend fun setReadStatus(bookId: Int, status: String)
 }
 
+/** A book file found in the account's downloads directory. */
+data class DownloadedBook(val bookId: Int, val format: BookFormat, val file: File)
+
 interface BookFileRepository {
     suspend fun download(book: BookDetails, format: BookFormat): File
 
     suspend fun downloaded(bookId: Int, format: BookFormat): File?
+
+    /** Every "<id>.<ext>" file of the current account's downloads directory. */
+    suspend fun downloaded(): List<DownloadedBook>
 
     suspend fun deleteDownloaded(bookId: Int, format: BookFormat)
 }

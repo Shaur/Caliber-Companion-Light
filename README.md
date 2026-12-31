@@ -93,6 +93,12 @@ The reader activity is not recreated on rotations, folds, or dark/light switches
 
 Positions are kept locally as Readium Locator JSON. Room distinguishes PDF and EPUB records with an `account + book + format` primary key, so both formats of the same book keep independent positions. EPUB sync carries the Readium Locator itself for CCL-to-CCL restores and falls back to percentage-based positions for other clients; see KOSync below.
 
+## Home-screen widget
+
+A 1×1 widget shows one downloaded book's cover — the title in a small strip at the bottom, optional — and tapping it opens the book for reading: an EPUB in the reader activity directly, a PDF through `MainActivity`, which accepts an intent for that purpose. Classic `RemoteViews` (no Glance): the cover is fetched by the app's Coil image loader, so it shares the catalog's cookies and disk cache and still shows offline; a generated book icon stands in when there is no cover.
+
+When the widget is added, a configuration screen lists the account's downloaded files (`<id>.<epub|pdf>` under the account's downloads directory) and looks up titles and covers in the catalog; offline it shows the ids. The chosen book is stored per widget id (`BookWidgetStore`), and the provider redraws on update. An end-to-end instrumented test binds a real widget, renders it into an `AppWidgetHostView`, and checks that the tap opens the EPUB reader; it needs the bind grant (`adb shell appwidget grantbind --package org.home.ccl`) and generates its own EPUB, so it does not depend on a logged-in session.
+
 ## KOSync
 
 Both formats share one pipeline: positions are written to Room first, then WorkManager performs the PUT with a Connectivity constraint and exponential backoff, and a read-only `accepted:false` response triggers reconciliation through GET. Conflict resolution compares timestamps with the same monotonic local-clock rules for both formats.

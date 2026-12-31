@@ -180,4 +180,13 @@
     <string name="shelves_empty">No shelves yet</string>
     <string name="shelf_empty">This shelf has no books</string>
     <string name="shelf_select_book">Select a book from the shelf</string>
+
+    <!-- Book widget -->
+    <string name="widget_book_name">Book</string>
+    <string name="widget_book_description">Open a downloaded book straight from the home screen.</string>
+    <string name="widget_configure_title">Choose a book for the widget</string>
+    <string name="widget_configure_empty">No downloaded books yet. Download a book in the app first.</string>
+    <string name="widget_configure_show_title">Show title</string>
+    <string name="widget_configure_open_app">Open library</string>
+    <string name="widget_cover_description">Cover of %1$s</string>
 </resources>

@@ -16,7 +16,9 @@ import org.home.ccl.core.network.ServerUrl
 import org.home.ccl.data.auth.SessionManager
 import org.home.ccl.domain.model.BookDetails
 import org.home.ccl.domain.model.BookFormat
+import org.home.ccl.domain.model.parseBookFileName
 import org.home.ccl.domain.repository.BookFileRepository
+import org.home.ccl.domain.repository.DownloadedBook
 
 private val pdfSignature = "%PDF-".encodeUtf8()
 private val epubSignature = byteArrayOf(0x50, 0x4B, 0x03, 0x04).let { ByteString.of(*it) }
@@ -40,6 +42,14 @@ class BookFileRepositoryImpl(
 
     override suspend fun downloaded(bookId: Int, format: BookFormat): File? =
         bookFile(bookId, format).takeIf { it.isFile && it.length() > 0L }
+
+    override suspend fun downloaded(): List<DownloadedBook> = withContext(Dispatchers.IO) {
+        val accountDir = File(filesRoot, sessionManager.accountKey())
+        accountDir.listFiles().orEmpty()
+            .filter { it.isFile && it.length() > 0L }
+            .mapNotNull { file -> parseBookFileName(file.name)?.let { (id, format) -> DownloadedBook(id, format, file) } }
+            .sortedBy { it.bookId }
+    }
 
     override suspend fun deleteDownloaded(bookId: Int, format: BookFormat) = withContext(Dispatchers.IO) {
         val file = bookFile(bookId, format)

@@ -8,6 +8,10 @@
         <activity
             android:name="org.home.ccl.feature.reader.epub.HostActivity"
             android:exported="false" />
+        <!-- Full-screen host that shows an AppWidgetHostView for the widget render test. -->
+        <activity
+            android:name="org.home.ccl.widget.WidgetHostTestActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

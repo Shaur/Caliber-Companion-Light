@@ -180,4 +180,13 @@
     <string name="shelves_empty">Полок пока нет</string>
     <string name="shelf_empty">В этой полке нет книг</string>
     <string name="shelf_select_book">Выберите книгу из полки</string>
+
+    <!-- Book widget -->
+    <string name="widget_book_name">Книга</string>
+    <string name="widget_book_description">Открывайте скачанную книгу прямо с домашнего экрана.</string>
+    <string name="widget_configure_title">Выберите книгу для виджета</string>
+    <string name="widget_configure_empty">Скачанных книг пока нет. Сначала скачайте книгу в приложении.</string>
+    <string name="widget_configure_show_title">Показывать название</string>
+    <string name="widget_configure_open_app">Открыть библиотеку</string>
+    <string name="widget_cover_description">Обложка: %1$s</string>
 </resources>
